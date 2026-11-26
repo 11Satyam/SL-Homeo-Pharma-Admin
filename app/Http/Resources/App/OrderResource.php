@@ -2,13 +2,15 @@
 
 namespace App\Http\Resources\App;
 
+use App\Services\SalesService;
+
 /**
  * Amounts are recomputed from stored line prices (fixed at order time), never from client input.
  *
- * Discounts: a line's discount is read from its stored `discount_pct` (0–100). Order lines have no such column
- * today, because checkout does not take or save a discount, so every discount is 0.00 and the totals equal the
- * undiscounted ones. Same rule as transfer lines: discount on the pre-tax value, GST on what is left, applied
- * exactly once per line; order-level figures are only sums of the lines, never a second discount.
+ * Discounts: a line's discount is its stored `discount_pct` (0–100), set by POST /orders; cart checkout does not
+ * set one, so those lines are 0. Discount on the pre-tax value, GST on what is left, applied exactly once per line
+ * (SalesService::lineTotal, the same formula the order total and invoice use); order-level figures are sums of the
+ * lines, never a second discount.
  */
 class OrderResource extends ApiResource
 {
@@ -59,9 +61,9 @@ class OrderResource extends ApiResource
     {
         $pct = number_format(min(100, max(0, (float) $discountPct)), 2, '.', '');
         $net = bcmul((string) $price, (string) $qty, 2);
-        $discount = number_format(round((float) bcmul($net, $pct, 4) / 100, 2), 2, '.', '');
+        $discount = SalesService::lineDiscount($price, $qty, $pct);
         $taxable = bcsub($net, $discount, 2);
-        $gross = bcadd($taxable, bcdiv(bcmul($taxable, (string) $taxRate, 4), '100', 4), 2);
+        $gross = app(SalesService::class)->lineTotal($price, $taxRate, $qty, $pct); // same figure the order and invoice store
 
         return ['subtotal' => $net, 'discount_percent' => $pct, 'discount_amount' => $discount,
             'taxable' => $taxable, 'tax' => bcsub($gross, $taxable, 2), 'total' => $gross];

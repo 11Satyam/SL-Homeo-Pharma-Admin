@@ -11,15 +11,12 @@ use App\Models\Shop;
 use App\Models\User;
 use App\Services\SalesService;
 use App\Services\StockService;
-use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
-/** GET /api/app/orders discount fields: zero for today's orders, and correct (applied once) when a line has a saved discount. */
+/** Order discounts: POST /orders saves a per-line %, GET shows it, totals/invoice/credit note use it once; cart checkout stays at 0. */
 class OrderDiscountApiTest extends TestCase
 {
     use RefreshDatabase;
@@ -94,13 +91,20 @@ class OrderDiscountApiTest extends TestCase
         $this->api('GET', '/orders/'.$order->id)->assertOk()->assertJsonPath('data.discount_total', '0.00')->assertJsonPath('data.total', '647.50');
     }
 
-    public function test_a_saved_line_discount_is_shown_and_applied_once(): void
+    private function postOrder(array $items, array $extra = []): TestResponse
     {
-        // Simulates a stored per-line discount (order_lines has no such column in the real schema).
-        Schema::table('order_lines', fn (Blueprint $t) => $t->decimal('discount_pct', 5, 2)->default(0));
-        $this->checkout();
+        return $this->api('POST', '/orders', ['shop_id' => $this->shop->id, 'items' => $items, 'remarks' => 'Urgent delivery'] + $extra,
+            ['Idempotency-Key' => (string) Str::uuid()]);
+    }
+
+    public function test_post_orders_saves_a_line_discount_and_get_shows_it_applied_once(): void
+    {
+        $placed = $this->postOrder([['product_id' => $this->p1->id, 'qty' => 2, 'discount_percent' => 10], ['product_id' => $this->p2->id, 'qty' => 10]])
+            ->assertCreated()->json('data');
         $order = Order::sole();
-        DB::table('order_lines')->where('order_id', $order->id)->where('product_id', $this->p1->id)->update(['discount_pct' => 10]);
+        $this->assertSame('610.75', number_format((float) $order->total, 2, '.', ''), 'order total saved after discount');
+        $this->assertSame(['10.00', '0.00'], $order->lines->sortBy('product_id')->pluck('discount_pct')->values()->all());
+        $this->assertSame('610.75', $placed['total']);
 
         $o = $this->api('GET', '/orders')->assertOk()->json('data.0');
         $gas = collect($o['items'])->firstWhere('product_id', $this->p1->id);
@@ -116,6 +120,46 @@ class OrderDiscountApiTest extends TestCase
             [$o['subtotal'], $o['discount_total'], $o['discount_percent'], $o['taxable_total'], $o['tax_total'], $o['total']]);
         $this->assertSame((float) $o['total'], round((float) $o['taxable_total'] + (float) $o['tax_total'], 2));
         $this->assertSame((float) $o['taxable_total'], round((float) $o['subtotal'] - (float) $o['discount_total'], 2));
+        $this->assertSame(number_format((float) $order->total, 2, '.', ''), $o['total'], 'GET total = saved total');
+    }
+
+    public function test_invoice_and_credit_note_use_the_discounted_price(): void
+    {
+        $this->postOrder([['product_id' => $this->p1->id, 'qty' => 4, 'discount_percent' => 10]])->assertCreated();
+        $order = Order::sole();
+        $sales = app(SalesService::class);
+        // Deliver 2 of 4: 2 × 175 = 350 − 35 = 315 + 5% = 330.75
+        $inv = $sales->deliver($order, [$order->lines[0]->id => 2]);
+        $this->assertSame('330.75', number_format((float) $inv->total, 2, '.', ''));
+        $this->assertSame('330.75', $this->api('GET', '/orders')->json('data.0.invoice.total'));
+        // Return 1: 175 − 17.50 = 157.50 + 5% = 165.375 → 165.37 (lineTotal cuts to 2 dp, as for every invoice)
+        $cn = $sales->processReturn($order->fresh(), $order->lines[0]->id, 1, 0, 'Excess');
+        $this->assertSame('165.37', number_format((float) $cn->amount, 2, '.', ''));
+
+        $this->get(route('erp.invoice', $inv))->assertOk()->assertSee('Discount')->assertSee('330.75')->assertSee('315.00');
+    }
+
+    public function test_discount_is_capped_validated_and_optional(): void
+    {
+        config(['fieldapp.orders.max_discount_percent' => 10]);
+        $this->postOrder([['product_id' => $this->p1->id, 'qty' => 1, 'discount_percent' => 15]])->assertStatus(422)
+            ->assertJsonValidationErrors('items.0.discount_percent')->assertJsonPath('errors', ['items.0.discount_percent' => ['Discount can be at most 10%.']]);
+        $this->postOrder([['product_id' => $this->p1->id, 'qty' => 1, 'discount_percent' => -1]])->assertStatus(422)->assertJsonValidationErrors('items.0.discount_percent');
+        $this->postOrder([['product_id' => $this->p1->id, 'qty' => 1, 'discount_percent' => 'abc']])->assertStatus(422)->assertJsonValidationErrors('items.0.discount_percent');
+        $this->postOrder([['product_id' => $this->p1->id, 'qty' => 1, 'discount_percent' => 5], ['product_id' => $this->p1->id, 'qty' => 1, 'discount_percent' => 8]])
+            ->assertStatus(422)->assertJsonValidationErrors('items.1.discount_percent');
+        $this->assertSame(0, Order::count(), 'nothing saved on a rejected order');
+
+        // Same product twice with the same discount merges; no discount_percent is the same as 0; client totals are ignored.
+        $o = $this->postOrder([['product_id' => $this->p1->id, 'qty' => 1, 'discount_percent' => 5], ['product_id' => $this->p1->id, 'qty' => 1, 'discount_percent' => 5],
+            ['product_id' => $this->p2->id, 'qty' => 2]], ['total' => 1, 'discount_total' => 999])->assertCreated()->json('data');
+        $this->assertSame([2, '5.00', '17.50'], [$o['items'][0]['qty'], $o['items'][0]['discount_percent'], $o['items'][0]['discount_amount']]);
+        $this->assertSame('0.00', $o['items'][1]['discount_percent']);
+        $this->assertSame('17.50', $o['discount_total']);
+
+        config(['fieldapp.orders.max_discount_percent' => 0]);
+        $this->postOrder([['product_id' => $this->p1->id, 'qty' => 1, 'discount_percent' => 1]])->assertStatus(422)
+            ->assertJsonPath('errors', ['items.0.discount_percent' => ['Discounts are not allowed.']]);
     }
 
     public function test_line_formula_matches_checkout_pricing_when_there_is_no_discount(): void
@@ -125,6 +169,11 @@ class OrderDiscountApiTest extends TestCase
             $a = OrderResource::lineAmounts($price, $gst, $qty, 0);
             $this->assertSame($sales->lineTotal($price, $gst, $qty), $a['total'], "price {$price} gst {$gst} qty {$qty}");
             $this->assertSame('0.00', $a['discount_amount']);
+        }
+        foreach ([[175, 5, 2, 10], [19.99, 18, 7, 7.5], [0.33, 12, 3, 33.33]] as [$price, $gst, $qty, $pct]) {
+            $a = OrderResource::lineAmounts($price, $gst, $qty, $pct);
+            $this->assertSame($sales->lineTotal($price, $gst, $qty, $pct), $a['total'], 'API line total = stored line total');
+            $this->assertSame(round((float) $a['subtotal'] - (float) $a['discount_amount'], 2), (float) $a['taxable']);
         }
         $this->assertSame('100.00', OrderResource::lineAmounts(10, 5, 1, 150)['discount_percent'], 'capped at 100%');
         $this->assertSame('0.00', OrderResource::lineAmounts(10, 5, 1, 100)['total']);

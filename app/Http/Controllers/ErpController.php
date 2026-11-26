@@ -128,7 +128,7 @@ class ErpController extends Controller
             ->when($did, fn ($q) => $q->where('orders.distributor_id', $did))
             ->where('orders.delivered_at', '>=', today()->subDays(30))->where('order_lines.delivered_qty', '>', 0)
             ->groupBy('products.id', 'products.name')
-            ->selectRaw('products.name, sum(order_lines.delivered_qty) as units, sum(order_lines.delivered_qty * order_lines.price * (1 + order_lines.tax_rate / 100)) as value')
+            ->selectRaw('products.name, sum(order_lines.delivered_qty) as units, sum(order_lines.delivered_qty * order_lines.price * (1 - order_lines.discount_pct / 100) * (1 + order_lines.tax_rate / 100)) as value')
             ->orderByDesc('value')->limit(6)->get();
 
         $collections = $this->scoped(Payment::where('created_at', '>=', today()->subDays(30)))->get(['amount', 'status']);

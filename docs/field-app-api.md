@@ -148,7 +148,7 @@ Open invoices for the shop, used for allocating a collection.
 
 ### `POST /orders` (requires `Idempotency-Key`)
 ```json
-{ "shop_id": 1, "items": [ { "product_id": 1, "qty": 10 } ], "remarks": "Deliver before 11 AM" }
+{ "shop_id": 1, "items": [ { "product_id": 1, "qty": 10, "discount_percent": 10 }, { "product_id": 2, "qty": 5 } ], "remarks": "Deliver before 11 AM" }
 ```
 ```json
 {
@@ -166,11 +166,12 @@ Open invoices for the shop, used for allocating a collection.
   }
 }
 ```
-* Only `product_id` and `qty` are read from each item. Prices and tax come from the product master; repeated products are merged.
+* Only `product_id`, `qty` and the optional `discount_percent` are read from each item. Prices and tax come from the product master; repeated products are merged (sending one product twice with different discounts is a 422).
+* `discount_percent`: 0 up to `FIELDAPP_MAX_DISCOUNT_PERCENT` (default 10; 0 turns discounts off), at most 2 decimals; leave it out for no discount. It is taken off the pre-tax amount and GST is charged on the rest. The saved order total, the delivery invoice and any return credit note all use the discounted price. Never send discount amounts or totals: the server ignores them. Above the limit: `422 { "errors": { "items.0.discount_percent": ["Discount can be at most 10%."] } }`.
 * Stock posting: the order **reserves** stock at your distributor's location. Stock is **deducted once**, when delivery is posted in the Admin Panel. Cancelling or failing an order releases the reservation.
 * `422 { "message": "Insufficient available stock for Paracetamol 500mg (10 tabs)." }`: nothing is saved.
 * `items` has 1–100 entries; `qty` is 1–100000; `shop_id` must be an active shop of your distributor.
-* Discounts: checkout does not take or save a discount, so every discount field is `"0.00"` today. The fields are there so the app can show them as soon as discounts are stored:
+* Discounts: set per item with `discount_percent` in `POST /orders` (cart checkout does not take one, so its lines are `"0.00"`):
   * item: `discount_percent` (0–100), `discount_amount` = `subtotal` × % (pre-tax), `taxable` = `subtotal` − `discount_amount`, `tax` = GST on `taxable`, `total` = `taxable` + `tax`. `discount` is the same as `discount_amount` (kept for older builds).
   * order: `subtotal`, `discount_total`, `taxable_total`, `tax_total` and `total` are sums of the items; the discount is applied once, per line, never again on the order. `discount_percent` is `discount_total` / `subtotal` × 100, for display only.
 

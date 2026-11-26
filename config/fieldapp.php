@@ -34,6 +34,11 @@ return [
         'max_backdate_days' => 7,
     ],
 
+    'orders' => [
+        // Highest discount % staff may give on a line in POST /orders (0 = discounts not allowed).
+        'max_discount_percent' => (float) env('FIELDAPP_MAX_DISCOUNT_PERCENT', 10),
+    ],
+
     'expenses' => [
         // Categories are managed by the admin under Staff Expenses (expense_categories table). This caps every claim.
         'max_amount' => 100000,

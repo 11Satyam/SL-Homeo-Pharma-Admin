@@ -23,7 +23,10 @@ class SalesService
 {
     public function __construct(private StockService $stock) {}
 
-    /** $extra: optional remarks / idempotency_key persisted on the order. */
+    /**
+     * $extra: optional remarks / idempotency_key persisted on the order, and discounts: [product_id => discount %]
+     * (already validated by the caller). Lines without a discount are saved exactly as before.
+     */
     public function createOrder(Shop $shop, array $lines, ?int $staffId = null, array $extra = []): Order
     {
         return DB::transaction(function () use ($shop, $lines, $staffId, $extra) {
@@ -49,8 +52,10 @@ class SalesService
                     continue;
                 }
                 // Price comes from the product master, never from the client.
-                $o->lines()->create(['product_id' => $p->id, 'qty' => (int) $qty, 'price' => $p->selling_price, 'tax_rate' => $p->tax_rate]);
-                $total = bcadd($total, $this->lineTotal($p->selling_price, $p->tax_rate, (int) $qty), 2);
+                $pct = round(min(100, max(0, (float) ($extra['discounts'][$productId] ?? 0))), 2);
+                $o->lines()->create(['product_id' => $p->id, 'qty' => (int) $qty, 'price' => $p->selling_price, 'tax_rate' => $p->tax_rate]
+                    + ($pct > 0 ? ['discount_pct' => $pct] : []));
+                $total = bcadd($total, $this->lineTotal($p->selling_price, $p->tax_rate, (int) $qty, $pct), 2);
             }
             if ($short) {
                 throw new InsufficientStock($short);
@@ -97,7 +102,7 @@ class SalesService
                 if ($q > 0) {
                     $this->stock->move($l->product_id, $loc, $customer, $q, 'sale', "so-{$o->id}-{$l->id}", $o->number);
                     $l->update(['delivered_qty' => $q]);
-                    $total = bcadd($total, $this->lineTotal($l->price, $l->tax_rate, $q), 2);
+                    $total = bcadd($total, $this->lineTotal($l->price, $l->tax_rate, $q, $l->discount_pct ?? 0), 2);
                     $any = true;
                 }
                 $partial = $partial || $q < $l->qty;
@@ -154,7 +159,7 @@ class SalesService
             }
             $l->update(['returned_qty' => $l->returned_qty + $qty]);
             $cn = CreditNote::create([
-                'invoice_id' => $o->invoice->id, 'amount' => $this->lineTotal($l->price, $l->tax_rate, $qty),
+                'invoice_id' => $o->invoice->id, 'amount' => $this->lineTotal($l->price, $l->tax_rate, $qty, $l->discount_pct ?? 0),
                 'reason' => $reason, 'stock_reference' => $ref,
             ]);
             AuditLog::record('return.processed', $o, compact('sellable', 'damaged', 'reason'));
@@ -212,11 +217,23 @@ class SalesService
         return Location::firstOrCreate(['type' => 'distributor', 'distributor_id' => $distributorId], ['name' => 'Distributor #'.$distributorId]);
     }
 
-    /** Tax-inclusive line amount, rounded to 2dp; the one pricing formula for orders and invoices. */
-    public function lineTotal($price, $taxRate, int $qty): string
+    /**
+     * Tax-inclusive line amount, rounded to 2dp; the one pricing formula for orders, invoices and credit notes.
+     * The discount comes off the pre-tax value (price × qty) and GST is charged on what is left. With no
+     * discount this is exactly the original formula, so existing totals do not change.
+     */
+    public function lineTotal($price, $taxRate, int $qty, $discountPct = 0): string
     {
-        $net = bcmul((string) $price, (string) $qty, 4);
+        $net = bcsub(bcmul((string) $price, (string) $qty, 4), self::lineDiscount($price, $qty, $discountPct), 4);
 
         return bcadd($net, bcdiv(bcmul($net, (string) $taxRate, 4), '100', 4), 2);
+    }
+
+    /** Discount amount on a line: price × qty × discount% (0–100), rounded to 2dp. */
+    public static function lineDiscount($price, int $qty, $discountPct = 0): string
+    {
+        $pct = min(100, max(0, (float) $discountPct));
+
+        return $pct > 0 ? number_format(round((float) bcmul(bcmul((string) $price, (string) $qty, 4), (string) $pct, 4) / 100, 2), 2, '.', '') : '0.00';
     }
 }

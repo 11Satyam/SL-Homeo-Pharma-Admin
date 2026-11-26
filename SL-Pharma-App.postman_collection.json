@@ -303,7 +303,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"shop_id\": 1,\n  \"items\": [\n    { \"product_id\": 1, \"qty\": 10 },\n    { \"product_id\": 2, \"qty\": 5 }\n  ],\n  \"remarks\": \"Urgent delivery\"\n}",
+              "raw": "{\n  \"shop_id\": 1,\n  \"items\": [\n    { \"product_id\": 1, \"qty\": 10, \"discount_percent\": 10 },\n    { \"product_id\": 2, \"qty\": 5 }\n  ],\n  \"remarks\": \"Urgent delivery\"\n}",
               "options": { "raw": { "language": "json" } }
             },
             "url": { "raw": "{{base_url}}/api/app/orders", "host": ["{{base_url}}"], "path": ["api", "app", "orders"] }

@@ -5,7 +5,12 @@
 @php($out = (float) $invoice->outstanding())
 @php($st = $out <= 0.004 ? 'paid' : ($invoice->due_date->lt(today()) ? 'overdue' : ($out < (float) $invoice->total ? 'partial' : 'unpaid')))
 @php($lines = $order->lines->where('delivered_qty', '>', 0))
-@php($net = $lines->sum(fn ($l) => $l->price * $l->delivered_qty))
+@php($sales = app(\App\Services\SalesService::class))
+@php($disc = fn ($l) => (float) \App\Services\SalesService::lineDiscount($l->price, (int) $l->delivered_qty, $l->discount_pct ?? 0))
+@php($gross = $lines->sum(fn ($l) => $l->price * $l->delivered_qty))
+@php($discTotal = $lines->sum($disc))
+@php($net = $gross - $discTotal)
+@php($hasDisc = $discTotal > 0)
 @section('subtitle')
   <x-erp.status :value="$st"/> <span class="ms-2">Order {{ $order->number }} · {{ $invoice->shop->name }}</span>
 @endsection
@@ -35,10 +40,14 @@
     <div class="mb-4"><div class="text-muted small text-uppercase fw-semibold mb-1" style="letter-spacing:.06em">Bill to</div>
       <div class="fw-semibold">{{ $invoice->shop->name }}</div><div class="text-muted small">{{ $invoice->shop->owner }} · {{ $invoice->shop->phone }}<br>{{ $invoice->shop->address }}</div></div>
     <div class="table-wrap"><table class="table">
-      <thead><tr><th>#</th><th>Product</th><th class="text-end">Qty</th><th class="text-end">Rate</th><th class="text-end">GST</th><th class="text-end">Amount</th></tr></thead>
-      <tbody>@foreach($lines->values() as $n => $l)<tr><td class="text-muted">{{ $n + 1 }}</td><td>{{ $l->product->name }}<span class="cell-sub mono">{{ $l->product->sku }}</span></td><td class="text-end num">{{ $l->delivered_qty }} {{ $l->product->unit }}</td><td class="text-end num">{{ Fmt::money($l->price) }}</td><td class="text-end num">{{ (float) $l->tax_rate }}%</td><td class="text-end num">{{ Fmt::money($l->price * $l->delivered_qty * (1 + $l->tax_rate / 100)) }}</td></tr>@endforeach</tbody>
+      <thead><tr><th>#</th><th>Product</th><th class="text-end">Qty</th><th class="text-end">Rate</th>@if($hasDisc)<th class="text-end">Disc.</th>@endif<th class="text-end">GST</th><th class="text-end">Amount</th></tr></thead>
+      <tbody>@foreach($lines->values() as $n => $l)<tr><td class="text-muted">{{ $n + 1 }}</td><td>{{ $l->product->name }}<span class="cell-sub mono">{{ $l->product->sku }}</span></td><td class="text-end num">{{ $l->delivered_qty }} {{ $l->product->unit }}</td><td class="text-end num">{{ Fmt::money($l->price) }}</td>@if($hasDisc)<td class="text-end num">@if((float) $l->discount_pct > 0){{ (float) $l->discount_pct }}%<span class="cell-sub">− {{ Fmt::money($disc($l)) }}</span>@else—@endif</td>@endif<td class="text-end num">{{ (float) $l->tax_rate }}%</td><td class="text-end num">{{ Fmt::money($sales->lineTotal($l->price, $l->tax_rate, (int) $l->delivered_qty, $l->discount_pct ?? 0)) }}</td></tr>@endforeach</tbody>
     </table></div>
     <div class="totals mt-3 num">
+      @if($hasDisc)
+      <div><span class="text-muted">Gross value</span><span>{{ Fmt::money($gross) }}</span></div>
+      <div><span class="text-muted">Discount</span><span>− {{ Fmt::money($discTotal) }}</span></div>
+      @endif
       <div><span class="text-muted">Taxable value</span><span>{{ Fmt::money($net) }}</span></div>
       <div><span class="text-muted">GST</span><span>{{ Fmt::money($invoice->total - $net) }}</span></div>
       <div class="grand"><span>Invoice total</span><span>{{ Fmt::money($invoice->total) }}</span></div>

@@ -65,8 +65,8 @@
       </tr>
       <tr class="subrow" id="ol-{{ $o->id }}" hidden><td colspan="9"><div class="p-3">
         <table class="table table-sm mb-2" style="background:var(--surface);border-radius:8px">
-          <thead><tr><th>Product</th><th class="text-end">Ordered</th><th class="text-end">Price</th><th class="text-end">GST</th><th class="text-end">Delivered</th><th class="text-end">Returned</th><th class="text-end">Line total</th></tr></thead>
-          <tbody>@foreach($o->lines as $l)<tr><td>{{ $l->product->name }}</td><td class="text-end num">{{ $l->qty }}</td><td class="text-end num">{{ Fmt::money($l->price) }}</td><td class="text-end num">{{ (float) $l->tax_rate }}%</td><td class="text-end num">{{ $l->delivered_qty }}</td><td class="text-end num">{{ $l->returned_qty }}</td><td class="text-end num">{{ Fmt::money($l->price * $l->qty * (1 + $l->tax_rate / 100)) }}</td></tr>@endforeach</tbody>
+          <thead><tr><th>Product</th><th class="text-end">Ordered</th><th class="text-end">Price</th><th class="text-end">Disc.</th><th class="text-end">GST</th><th class="text-end">Delivered</th><th class="text-end">Returned</th><th class="text-end">Line total</th></tr></thead>
+          <tbody>@foreach($o->lines as $l)<tr><td>{{ $l->product->name }}</td><td class="text-end num">{{ $l->qty }}</td><td class="text-end num">{{ Fmt::money($l->price) }}</td><td class="text-end num">{{ (float) $l->discount_pct > 0 ? (float) $l->discount_pct.'%' : '—' }}</td><td class="text-end num">{{ (float) $l->tax_rate }}%</td><td class="text-end num">{{ $l->delivered_qty }}</td><td class="text-end num">{{ $l->returned_qty }}</td><td class="text-end num">{{ Fmt::money(app(\App\Services\SalesService::class)->lineTotal($l->price, $l->tax_rate, (int) $l->qty, $l->discount_pct ?? 0)) }}</td></tr>@endforeach</tbody>
         </table>
         <div class="d-flex flex-wrap gap-3 small text-muted">
           @if($o->remarks)<span><x-icon name="info" size="sm"/> {{ $o->remarks }}</span>@endif
