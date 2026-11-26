@@ -157,8 +157,10 @@ Open invoices for the shop, used for allocating a collection.
     "shop": { "id": 1, "name": "Gupta Medicals" }, "staff": { "id": 2, "name": "Ravi Kumar" },
     "items": [ { "id": 2, "product_id": 1, "name": "Paracetamol 500mg (10 tabs)", "sku": "PCM500", "unit": "strip",
       "qty": 10, "delivered_qty": 0, "price": "25.00", "tax_rate": "12.00", "discount": "0.00",
-      "subtotal": "250.00", "tax": "30.00", "total": "280.00" } ],
-    "subtotal": "250.00", "discount_total": "0.00", "tax_total": "30.00", "total": "280.00",
+      "discount_percent": "0.00", "discount_amount": "0.00",
+      "subtotal": "250.00", "taxable": "250.00", "tax": "30.00", "total": "280.00" } ],
+    "subtotal": "250.00", "discount_total": "0.00", "discount_percent": "0.00", "taxable_total": "250.00",
+    "tax_total": "30.00", "total": "280.00",
     "invoice": null, "remarks": "Deliver before 11 AM", "failure_reason": null,
     "created_at": "2026-10-17T09:50:56+00:00", "delivered_at": null
   }
@@ -168,7 +170,9 @@ Open invoices for the shop, used for allocating a collection.
 * Stock posting: the order **reserves** stock at your distributor's location. Stock is **deducted once**, when delivery is posted in the Admin Panel. Cancelling or failing an order releases the reservation.
 * `422 { "message": "Insufficient available stock for Paracetamol 500mg (10 tabs)." }`: nothing is saved.
 * `items` has 1–100 entries; `qty` is 1–100000; `shop_id` must be an active shop of your distributor.
-* Discounts: there is no discount master yet, so every discount field is `"0.00"`.
+* Discounts: checkout does not take or save a discount, so every discount field is `"0.00"` today. The fields are there so the app can show them as soon as discounts are stored:
+  * item: `discount_percent` (0–100), `discount_amount` = `subtotal` × % (pre-tax), `taxable` = `subtotal` − `discount_amount`, `tax` = GST on `taxable`, `total` = `taxable` + `tax`. `discount` is the same as `discount_amount` (kept for older builds).
+  * order: `subtotal`, `discount_total`, `taxable_total`, `tax_total` and `total` are sums of the items; the discount is applied once, per line, never again on the order. `discount_percent` is `discount_total` / `subtotal` × 100, for display only.
 
 ### `GET /orders?status=&shop_id=&search=&from=YYYY-MM-DD&to=YYYY-MM-DD`
 ### `GET /orders/{id}`
