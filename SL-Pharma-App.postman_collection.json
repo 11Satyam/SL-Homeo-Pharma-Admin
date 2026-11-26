@@ -408,7 +408,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"shop_id\": {{shop_id}},\n  \"remarks\": \"Deliver before 11 AM\"\n}",
+              "raw": "{\n  \"shop_id\": {{shop_id}},\n  \"remarks\": \"Deliver before 11 AM\",\n  \"items\": [\n    { \"product_id\": 2, \"discount_percent\": 5 }\n  ]\n}",
               "options": { "raw": { "language": "json" } }
             },
             "url": { "raw": "{{base_url}}/api/app/cart/checkout", "host": ["{{base_url}}"], "path": ["api", "app", "cart", "checkout"] }

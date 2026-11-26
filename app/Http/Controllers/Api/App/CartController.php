@@ -74,9 +74,13 @@ class CartController extends FieldController
     {
         $key = $this->idempotencyKey($r);
         $shop = $this->shop($r, true);
-        $remarks = $r->validate(['remarks' => 'nullable|string|max:500'])['remarks'] ?? null;
+        // Optional per-item discount %. Quantities come from the saved cart; any qty, price, discount amount,
+        // subtotal, tax or total in the body is ignored and recomputed by the server.
+        [$discRules, $discMessages] = $this->discountRules();
+        $d = $r->validate(['remarks' => 'nullable|string|max:500', 'items' => 'nullable|array|max:100',
+            'items.*.product_id' => 'required|integer'] + $discRules, $discMessages);
         $this->attendance->assertOnDuty($r->user());
-        [$order, $replayed] = $this->carts->checkout($r->user(), $shop, $key, $remarks);
+        [$order, $replayed] = $this->carts->checkout($r->user(), $shop, $key, $d['remarks'] ?? null, $this->discountsFrom($d['items'] ?? []));
 
         return $this->created(new OrderResource($order->fresh(['shop', 'staff', 'lines.product', 'invoice'])), $replayed);
     }

@@ -97,10 +97,11 @@ class CartService
      *
      * @return array{0: Order, 1: bool} [order, replayed]
      */
-    public function checkout(User $u, Shop $shop, string $key, ?string $remarks): array
+    /** $discounts: [product_id => discount %] already validated; each product must be in the cart. */
+    public function checkout(User $u, Shop $shop, string $key, ?string $remarks, array $discounts = []): array
     {
-        return Idempotency::run(Order::class, 'created_by', $u->id, $key, function () use ($u, $shop, $key, $remarks) {
-            return DB::transaction(function () use ($u, $shop, $key, $remarks) {
+        return Idempotency::run(Order::class, 'created_by', $u->id, $key, function () use ($u, $shop, $key, $remarks, $discounts) {
+            return DB::transaction(function () use ($u, $shop, $key, $remarks, $discounts) {
                 $cart = Cart::where('user_id', $u->id)->where('shop_id', $shop->id)->lockForUpdate()->first();
                 $items = $cart?->items()->with('product')->get() ?? collect();
                 if ($items->isEmpty()) {
@@ -110,8 +111,13 @@ class CartService
                 if ($inactive->isNotEmpty()) {
                     throw ValidationException::withMessages(['cart' => 'No longer for sale: '.$inactive->pluck('product.name')->implode(', ').'. Remove '.($inactive->count() > 1 ? 'them' : 'it').' and try again.']);
                 }
+                $notInCart = array_diff(array_keys(array_filter($discounts)), $items->pluck('product_id')->all());
+                if ($notInCart) {
+                    throw ValidationException::withMessages(['items' => 'A discount was sent for a product that is not in the cart (product '.implode(', ', $notInCart).'). Refresh the cart and try again.']);
+                }
                 // createOrder reserves stock atomically and throws InsufficientStock listing every short line.
-                $order = $this->sales->createOrder($shop, $items->pluck('qty', 'product_id')->all(), $u->id, ['remarks' => $remarks, 'idempotency_key' => $key]);
+                $order = $this->sales->createOrder($shop, $items->pluck('qty', 'product_id')->all(), $u->id,
+                    ['remarks' => $remarks, 'idempotency_key' => $key, 'discounts' => $discounts]);
                 $cart->delete();
                 AuditLog::record('cart.checked_out', $order, ['cart_lines' => $items->count()]);
 

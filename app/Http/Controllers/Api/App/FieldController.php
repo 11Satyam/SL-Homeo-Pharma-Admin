@@ -50,6 +50,42 @@ abstract class FieldController extends Controller
         return $key;
     }
 
+    /**
+     * Validation for an optional per-item `discount_percent` (0 to fieldapp.orders.max_discount_percent, 2 dp).
+     *
+     * @return array{0: array, 1: array} [rules, messages]
+     */
+    protected function discountRules(): array
+    {
+        $max = min(100, max(0, (float) config('fieldapp.orders.max_discount_percent')));
+
+        return [['items.*.discount_percent' => 'nullable|numeric|decimal:0,2|min:0|max:'.$max], [
+            'items.*.discount_percent.max' => $max > 0 ? 'Discount can be at most '.rtrim(rtrim(number_format($max, 2), '0'), '.').'%.' : 'Discounts are not allowed.',
+            'items.*.discount_percent.min' => 'Discount cannot be negative.',
+            'items.*.discount_percent.numeric' => 'Discount must be a number.',
+            'items.*.discount_percent.decimal' => 'Discount can have at most 2 decimals.',
+        ]];
+    }
+
+    /**
+     * [product_id => discount %] from validated items. Only the percentage is used: discount amounts, prices and
+     * totals sent by the app are ignored and recomputed by the server. One product with two different discounts is a 422.
+     */
+    protected function discountsFrom(array $items): array
+    {
+        $out = [];
+        foreach ($items as $n => $i) {
+            $pid = (int) $i['product_id'];
+            $pct = round((float) ($i['discount_percent'] ?? 0), 2);
+            if (array_key_exists($pid, $out) && $out[$pid] !== $pct) {
+                throw ValidationException::withMessages(["items.{$n}.discount_percent" => 'The same product is listed twice with different discounts. Send it once.']);
+            }
+            $out[$pid] = $pct;
+        }
+
+        return $out;
+    }
+
     /** 201 for a new record, 200 with Idempotent-Replayed: true when a retry returned the original. */
     protected function created(JsonResource $resource, bool $replayed): JsonResponse
     {

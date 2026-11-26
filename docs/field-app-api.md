@@ -252,8 +252,11 @@ Returns the updated cart. Returns 422 if the product wasn't in the cart.
 Idempotency-Key: 7b1d0c1e-4f7a-4a0e-9a51-2a6f4b9d8c01
 ```
 ```json
-{ "shop_id": 1, "remarks": "Deliver before 11 AM" }
+{ "shop_id": 1, "remarks": "Deliver before 11 AM",
+  "items": [ { "product_id": 2, "discount_percent": 5 } ] }
 ```
+- `items` is optional and only carries discounts: per cart product, `discount_percent` (0 up to `FIELDAPP_MAX_DISCOUNT_PERCENT`, default 10). Quantities come from the saved cart. Any qty, price, discount amount, subtotal, tax or total in the body is ignored; the server recomputes them (discount on the pre-tax amount, GST on the rest) and saves them on the order, so `GET /orders` shows the same figures. A discount for a product that is not in the cart is a **422** and the cart is kept.
+- Response amounts: `subtotal` is before discount; `discount_total`; `taxable_total` = `subtotal` − `discount_total`; `tax_total`; `total`. Example: 2 × 195.00 @ 5% GST with 5% off → `subtotal 390.00`, `discount_total 19.50`, `taxable_total 370.50`, `tax_total 18.52`, `total 389.02`.
 - **201** returns the created order (same shape as `GET /orders/{id}`, `status: "confirmed"`), and the cart is emptied.
 - **Retry with the same key:** **200**, the same order, header `Idempotent-Replayed: true`. No duplicate order.
 - **Stock changed since adding:** **422** `{"code":"insufficient_stock","shortages":[{"product_id":5,"product":"…","ordered":5,"available":2}]}`. The order isn't created and the cart is kept.

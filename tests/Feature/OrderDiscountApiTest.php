@@ -123,6 +123,46 @@ class OrderDiscountApiTest extends TestCase
         $this->assertSame(number_format((float) $order->total, 2, '.', ''), $o['total'], 'GET total = saved total');
     }
 
+    public function test_cart_checkout_saves_the_discount_sent_by_the_app_and_ignores_its_amounts(): void
+    {
+        $p = Product::create(['name' => 'Joint Care', 'sku' => 'JC195', 'unit' => 'bottle', 'selling_price' => 195, 'tax_rate' => 5]);
+        app(StockService::class)->move($p->id, Location::system('external'), Location::where('type', 'distributor')->sole(), 10, 'opening', 'o3');
+        $this->api('POST', '/cart/items', ['shop_id' => $this->shop->id, 'product_id' => $p->id, 'qty' => 2])->assertSuccessful();
+
+        // The exact body the app sends; only items[].product_id + discount_percent are used.
+        $body = ['shop_id' => $this->shop->id, 'remarks' => '', 'discount_total' => '19.50', 'subtotal' => '370.50', 'tax_total' => '18.52', 'total' => '1.00',
+            'items' => [['product_id' => $p->id, 'qty' => 99, 'discount_percent' => 5.0, 'discount' => '19.50', 'discount_amount' => '19.50', 'price' => '1.00',
+                'unit_price' => '195.00', 'final_unit_price' => '185.25', 'tax_rate' => '5.00', 'subtotal' => '370.50', 'tax' => '18.52', 'total' => '389.02']]];
+        $placed = $this->api('POST', '/cart/checkout', $body, ['Idempotency-Key' => (string) Str::uuid()])->assertCreated()->json('data');
+
+        // 2 × 195 = 390 − 5% (19.50) = 370.50; GST 5% = 18.525 → 18.52; total 389.02
+        $this->assertSame(['390.00', '19.50', '370.50', '18.52', '389.02'],
+            [$placed['subtotal'], $placed['discount_total'], $placed['taxable_total'], $placed['tax_total'], $placed['total']]);
+        $order = Order::sole();
+        $this->assertSame([2, '5.00'], [(int) $order->lines[0]->qty, $order->lines[0]->discount_pct], 'qty from the cart, % from the app');
+        $this->assertSame('389.02', number_format((float) $order->total, 2, '.', ''));
+
+        $o = $this->api('GET', '/orders?status&shop_id&search&from&to&per_page=20&page=1')->assertOk()->json('data.0');
+        $this->assertSame(['5.00', '19.50', '370.50', '389.02'],
+            [$o['items'][0]['discount_percent'], $o['items'][0]['discount_amount'], $o['items'][0]['taxable'], $o['total']]);
+    }
+
+    public function test_checkout_rejects_a_bad_discount_and_keeps_the_cart(): void
+    {
+        config(['fieldapp.orders.max_discount_percent' => 10]);
+        $this->api('POST', '/cart/items', ['shop_id' => $this->shop->id, 'product_id' => $this->p1->id, 'qty' => 1])->assertSuccessful();
+        $go = fn (array $items) => $this->api('POST', '/cart/checkout', ['shop_id' => $this->shop->id, 'items' => $items], ['Idempotency-Key' => (string) Str::uuid()]);
+
+        $go([['product_id' => $this->p1->id, 'discount_percent' => 12]])->assertStatus(422)->assertJsonValidationErrors('items.0.discount_percent');
+        $go([['product_id' => $this->p2->id, 'discount_percent' => 5]])->assertStatus(422)->assertJsonValidationErrors('items');
+        $this->assertSame(0, Order::count());
+        $this->api('GET', '/cart?shop_id='.$this->shop->id)->assertJsonPath('data.line_count', 1);
+
+        // No items at all: checkout works as before, without discount.
+        $this->api('POST', '/cart/checkout', ['shop_id' => $this->shop->id], ['Idempotency-Key' => (string) Str::uuid()])
+            ->assertCreated()->assertJsonPath('data.discount_total', '0.00')->assertJsonPath('data.total', '183.75');
+    }
+
     public function test_invoice_and_credit_note_use_the_discounted_price(): void
     {
         $this->postOrder([['product_id' => $this->p1->id, 'qty' => 4, 'discount_percent' => 10]])->assertCreated();
