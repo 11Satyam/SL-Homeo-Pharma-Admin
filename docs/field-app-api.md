@@ -167,7 +167,7 @@ Open invoices for the shop, used for allocating a collection.
 }
 ```
 * Only `product_id`, `qty` and the optional `discount_percent` are read from each item. Prices and tax come from the product master; repeated products are merged (sending one product twice with different discounts is a 422).
-* `discount_percent`: 0 up to `FIELDAPP_MAX_DISCOUNT_PERCENT` (default 10; 0 turns discounts off), at most 2 decimals; leave it out for no discount. It is taken off the pre-tax amount and GST is charged on the rest. The saved order total, the delivery invoice and any return credit note all use the discounted price. Never send discount amounts or totals: the server ignores them. Above the limit: `422 { "errors": { "items.0.discount_percent": ["Discount can be at most 10%."] } }`.
+* `discount_percent`: 0 to 100, at most 2 decimals (no other limit by default; `FIELDAPP_MAX_DISCOUNT_PERCENT` can set a cap, 0 turns discounts off); leave it out for no discount. It is taken off the pre-tax amount and GST is charged on the rest. The saved order total, the delivery invoice and any return credit note all use the discounted price. Never send discount amounts or totals: the server ignores them. Above 100 (or the cap, if set): `422 { "errors": { "items.0.discount_percent": ["Discount can be at most 100%."] } }`.
 * Stock posting: the order **reserves** stock at your distributor's location. Stock is **deducted once**, when delivery is posted in the Admin Panel. Cancelling or failing an order releases the reservation.
 * `422 { "message": "Insufficient available stock for Paracetamol 500mg (10 tabs)." }`: nothing is saved.
 * `items` has 1–100 entries; `qty` is 1–100000; `shop_id` must be an active shop of your distributor.
@@ -255,7 +255,7 @@ Idempotency-Key: 7b1d0c1e-4f7a-4a0e-9a51-2a6f4b9d8c01
 { "shop_id": 1, "remarks": "Deliver before 11 AM",
   "items": [ { "product_id": 2, "discount_percent": 5 } ] }
 ```
-- Discounts saved on the cart lines (calls 3 and 4) are used automatically. `items` is optional and only overrides them: per cart product, `discount_percent` (0 up to `FIELDAPP_MAX_DISCOUNT_PERCENT`, default 10). Quantities come from the saved cart. Any qty, price, discount amount, subtotal, tax or total in the body is ignored; the server recomputes them (discount on the pre-tax amount, GST on the rest) and saves them on the order, so `GET /orders` shows the same figures. A discount for a product that is not in the cart is a **422** and the cart is kept.
+- Discounts saved on the cart lines (calls 3 and 4) are used automatically. `items` is optional and only overrides them: per cart product, `discount_percent` (0–100). Quantities come from the saved cart. Any qty, price, discount amount, subtotal, tax or total in the body is ignored; the server recomputes them (discount on the pre-tax amount, GST on the rest) and saves them on the order, so `GET /orders` shows the same figures. A discount for a product that is not in the cart is a **422** and the cart is kept.
 - Response amounts: `subtotal` is before discount; `discount_total`; `taxable_total` = `subtotal` − `discount_total`; `tax_total`; `total`. Example: 2 × 195.00 @ 5% GST with 5% off → `subtotal 390.00`, `discount_total 19.50`, `taxable_total 370.50`, `tax_total 18.52`, `total 389.02`.
 - **201** returns the created order (same shape as `GET /orders/{id}`, `status: "confirmed"`), and the cart is emptied.
 - **Retry with the same key:** **200**, the same order, header `Idempotent-Replayed: true`. No duplicate order.

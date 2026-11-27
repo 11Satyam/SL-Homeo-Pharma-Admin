@@ -35,8 +35,9 @@ return [
     ],
 
     'orders' => [
-        // Highest discount % staff may give on a line in POST /orders (0 = discounts not allowed).
-        'max_discount_percent' => (float) env('FIELDAPP_MAX_DISCOUNT_PERCENT', 10),
+        // Highest discount % staff may give on a cart/order line. Default 100 = no business limit (only 0–100 is
+        // checked); set FIELDAPP_MAX_DISCOUNT_PERCENT to cap it, 0 = discounts not allowed.
+        'max_discount_percent' => (float) env('FIELDAPP_MAX_DISCOUNT_PERCENT', 100),
     ],
 
     'expenses' => [

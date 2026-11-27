@@ -149,6 +149,7 @@ class OrderDiscountApiTest extends TestCase
 
     public function test_cart_saves_and_shows_the_discount_and_checkout_uses_it(): void
     {
+        config(['fieldapp.orders.max_discount_percent' => 10]);
         $this->api('POST', '/cart/items', ['shop_id' => $this->shop->id, 'product_id' => $this->p1->id, 'qty' => 2, 'discount_percent' => 10])->assertOk()
             ->assertJsonPath('data.items.0.discount_percent', '10.00')->assertJsonPath('data.items.0.discount_amount', '35.00');
         $this->api('POST', '/cart/items', ['shop_id' => $this->shop->id, 'product_id' => $this->p2->id, 'qty' => 10])->assertOk();
@@ -205,6 +206,14 @@ class OrderDiscountApiTest extends TestCase
         $this->assertSame('165.37', number_format((float) $cn->amount, 2, '.', ''));
 
         $this->get(route('erp.invoice', $inv))->assertOk()->assertSee('Discount')->assertSee('330.75')->assertSee('315.00');
+    }
+
+    public function test_by_default_any_discount_up_to_100_percent_is_accepted(): void
+    {
+        $this->postOrder([['product_id' => $this->p1->id, 'qty' => 1, 'discount_percent' => 20]])->assertCreated()
+            ->assertJsonPath('data.items.0.discount_amount', '35.00'); // 20% of 175
+        $this->postOrder([['product_id' => $this->p1->id, 'qty' => 1, 'discount_percent' => 100.01]])->assertStatus(422)
+            ->assertJsonValidationErrors('items.0.discount_percent');
     }
 
     public function test_discount_is_capped_validated_and_optional(): void
