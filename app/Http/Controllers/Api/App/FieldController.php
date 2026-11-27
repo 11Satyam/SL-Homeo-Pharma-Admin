@@ -55,15 +55,15 @@ abstract class FieldController extends Controller
      *
      * @return array{0: array, 1: array} [rules, messages]
      */
-    protected function discountRules(): array
+    protected function discountRules(string $field = 'items.*.discount_percent'): array
     {
         $max = min(100, max(0, (float) config('fieldapp.orders.max_discount_percent')));
 
-        return [['items.*.discount_percent' => 'nullable|numeric|decimal:0,2|min:0|max:'.$max], [
-            'items.*.discount_percent.max' => $max > 0 ? 'Discount can be at most '.rtrim(rtrim(number_format($max, 2), '0'), '.').'%.' : 'Discounts are not allowed.',
-            'items.*.discount_percent.min' => 'Discount cannot be negative.',
-            'items.*.discount_percent.numeric' => 'Discount must be a number.',
-            'items.*.discount_percent.decimal' => 'Discount can have at most 2 decimals.',
+        return [[$field => 'nullable|numeric|decimal:0,2|min:0|max:'.$max], [
+            "{$field}.max" => $max > 0 ? 'Discount can be at most '.rtrim(rtrim(number_format($max, 2), '0'), '.').'%.' : 'Discounts are not allowed.',
+            "{$field}.min" => 'Discount cannot be negative.',
+            "{$field}.numeric" => 'Discount must be a number.',
+            "{$field}.decimal" => 'Discount can have at most 2 decimals.',
         ]];
     }
 

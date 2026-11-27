@@ -147,6 +147,34 @@ class OrderDiscountApiTest extends TestCase
             [$o['items'][0]['discount_percent'], $o['items'][0]['discount_amount'], $o['items'][0]['taxable'], $o['total']]);
     }
 
+    public function test_cart_saves_and_shows_the_discount_and_checkout_uses_it(): void
+    {
+        $this->api('POST', '/cart/items', ['shop_id' => $this->shop->id, 'product_id' => $this->p1->id, 'qty' => 2, 'discount_percent' => 10])->assertOk()
+            ->assertJsonPath('data.items.0.discount_percent', '10.00')->assertJsonPath('data.items.0.discount_amount', '35.00');
+        $this->api('POST', '/cart/items', ['shop_id' => $this->shop->id, 'product_id' => $this->p2->id, 'qty' => 10])->assertOk();
+        // Adding more of p1 without a discount keeps its 10%.
+        $this->api('POST', '/cart/items', ['shop_id' => $this->shop->id, 'product_id' => $this->p1->id, 'qty' => 0 + 1])->assertOk();
+        $this->api('PATCH', '/cart/items/'.$this->p1->id, ['shop_id' => $this->shop->id, 'qty' => 2])->assertOk();
+
+        $c = $this->api('GET', '/cart?shop_id='.$this->shop->id)->assertOk()->json('data');
+        $gas = collect($c['items'])->firstWhere('product_id', $this->p1->id);
+        $this->assertSame(['10.00', '35.00', '35.00', '350.00', '315.00', '15.75', '330.75'],
+            [$gas['discount_percent'], $gas['discount_amount'], $gas['discount'], $gas['subtotal'], $gas['taxable'], $gas['tax'], $gas['total']]);
+        $this->assertSame(['600.00', '35.00', '5.83', '565.00', '45.75', '610.75'],
+            [$c['subtotal'], $c['discount_total'], $c['discount_percent'], $c['taxable_total'], $c['tax_total'], $c['total']]);
+
+        // PATCH can change the discount; over the cap is refused.
+        $this->api('PATCH', '/cart/items/'.$this->p2->id, ['shop_id' => $this->shop->id, 'qty' => 10, 'discount_percent' => 50])->assertStatus(422)
+            ->assertJsonValidationErrors('discount_percent');
+        $this->api('PATCH', '/cart/items/'.$this->p2->id, ['shop_id' => $this->shop->id, 'qty' => 10, 'discount_percent' => 4])->assertOk()
+            ->assertJsonPath('data.discount_total', '45.00');
+
+        // Checkout without items[] uses the cart's discounts: same total as GET /cart.
+        $placed = $this->api('POST', '/cart/checkout', ['shop_id' => $this->shop->id], ['Idempotency-Key' => (string) Str::uuid()])->assertCreated()->json('data');
+        $this->assertSame(['45.00', '598.75'], [$placed['discount_total'], $placed['total']]); // 315+15.75 + (240+28.80)
+        $this->assertSame('598.75', $this->api('GET', '/orders')->json('data.0.total'));
+    }
+
     public function test_checkout_rejects_a_bad_discount_and_keeps_the_cart(): void
     {
         config(['fieldapp.orders.max_discount_percent' => 10]);

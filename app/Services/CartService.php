@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Field-app cart: one per staff member per shop. It holds only product + quantity; prices, GST and
+ * Field-app cart: one per staff member per shop. It holds product, quantity and discount %; prices, GST and
  * availability are read live from the product master and the distributor's stock ledger, so totals are
  * never stale. Nothing is reserved until checkout, which goes through SalesService::createOrder — the
  * same path as POST /orders (server pricing, atomic reservation, idempotency).
@@ -35,10 +35,13 @@ class CartService
         return Cart::where('user_id', $u->id)->where('shop_id', $shop->id)->first();
     }
 
-    /** Add a product; if it is already in the cart the quantities are combined (no duplicate line). */
-    public function add(User $u, Shop $shop, int $productId, int $qty): Cart
+    /**
+     * Add a product; if it is already in the cart the quantities are combined (no duplicate line).
+     * $discountPct (validated) sets the line's discount; null keeps the current one (0 for a new line).
+     */
+    public function add(User $u, Shop $shop, int $productId, int $qty, ?float $discountPct = null): Cart
     {
-        return DB::transaction(function () use ($u, $shop, $productId, $qty) {
+        return DB::transaction(function () use ($u, $shop, $productId, $qty, $discountPct) {
             $cart = $this->lockedCart($u, $shop);
             $product = $this->sellable($productId);
             $item = $cart->items()->where('product_id', $product->id)->lockForUpdate()->first();
@@ -47,17 +50,18 @@ class CartService
             }
             $newQty = ($item?->qty ?? 0) + $qty;
             $this->assertQty($shop, $product, $newQty, $item ? "You already have {$item->qty} in the cart. " : '');
-            $item ? $item->update(['qty' => $newQty]) : $cart->items()->create(['product_id' => $product->id, 'qty' => $newQty]);
+            $disc = $discountPct !== null ? ['discount_pct' => $discountPct] : [];
+            $item ? $item->update(['qty' => $newQty] + $disc) : $cart->items()->create(['product_id' => $product->id, 'qty' => $newQty] + $disc);
             $cart->touch();
 
             return $cart;
         });
     }
 
-    /** Set an exact quantity; 0 removes the line. */
-    public function setQty(User $u, Shop $shop, int $productId, int $qty): Cart
+    /** Set an exact quantity; 0 removes the line. $discountPct (validated) sets the discount; null keeps it. */
+    public function setQty(User $u, Shop $shop, int $productId, int $qty, ?float $discountPct = null): Cart
     {
-        return DB::transaction(function () use ($u, $shop, $productId, $qty) {
+        return DB::transaction(function () use ($u, $shop, $productId, $qty, $discountPct) {
             $cart = $this->find($u, $shop);
             $item = $cart?->items()->where('product_id', $productId)->lockForUpdate()->first();
             if (! $item) {
@@ -67,7 +71,7 @@ class CartService
                 $item->delete();
             } else {
                 $this->assertQty($shop, $this->sellable($productId), $qty);
-                $item->update(['qty' => $qty]);
+                $item->update(['qty' => $qty] + ($discountPct !== null ? ['discount_pct' => $discountPct] : []));
             }
             $cart->touch();
 
@@ -97,7 +101,10 @@ class CartService
      *
      * @return array{0: Order, 1: bool} [order, replayed]
      */
-    /** $discounts: [product_id => discount %] already validated; each product must be in the cart. */
+    /**
+     * $discounts: [product_id => discount %] already validated; each product must be in the cart. They override
+     * the discount saved on the cart line; lines not listed keep their saved discount.
+     */
     public function checkout(User $u, Shop $shop, string $key, ?string $remarks, array $discounts = []): array
     {
         return Idempotency::run(Order::class, 'created_by', $u->id, $key, function () use ($u, $shop, $key, $remarks, $discounts) {
@@ -115,6 +122,7 @@ class CartService
                 if ($notInCart) {
                     throw ValidationException::withMessages(['items' => 'A discount was sent for a product that is not in the cart (product '.implode(', ', $notInCart).'). Refresh the cart and try again.']);
                 }
+                $discounts = array_replace($items->mapWithKeys(fn ($i) => [$i->product_id => (float) ($i->discount_pct ?? 0)])->all(), $discounts);
                 // createOrder reserves stock atomically and throws InsufficientStock listing every short line.
                 $order = $this->sales->createOrder($shop, $items->pluck('qty', 'product_id')->all(), $u->id,
                     ['remarks' => $remarks, 'idempotency_key' => $key, 'discounts' => $discounts]);
@@ -131,12 +139,16 @@ class CartService
     {
         $items = $cart ? $cart->items()->with('product')->orderBy('id')->get() : collect();
         $avail = $this->available($shop->distributor_id, $items->pluck('product_id')->all());
-        $sub = $tax = $total = '0';
+        $sub = $disc = $taxable = $tax = $total = '0';
         $issues = [];
-        $lines = $items->map(function (CartItem $i) use ($avail, &$sub, &$tax, &$total, &$issues) {
+        $lines = $items->map(function (CartItem $i) use ($avail, &$sub, &$disc, &$taxable, &$tax, &$total, &$issues) {
             $p = $i->product;
+            // Same formula the order will use at checkout: discount off the pre-tax amount, GST on the rest.
+            $pct = number_format(min(100, max(0, (float) ($i->discount_pct ?? 0))), 2, '.', '');
+            $gross = $this->sales->lineTotal($p->selling_price, $p->tax_rate, $i->qty, $pct);
+            $lineDisc = SalesService::lineDiscount($p->selling_price, $i->qty, $pct);
             $net = bcmul((string) $p->selling_price, (string) $i->qty, 2);
-            $gross = $this->sales->lineTotal($p->selling_price, $p->tax_rate, $i->qty);
+            $lineTaxable = bcsub($net, $lineDisc, 2);
             $free = max(0, $avail[$p->id] ?? 0);
             $issue = ! $p->active ? 'inactive' : ($i->qty > $free ? 'insufficient_stock' : null);
             if ($issue) {
@@ -145,13 +157,16 @@ class CartService
                     : "{$p->name}: {$i->qty} in cart but only {$free} available."];
             }
             $sub = bcadd($sub, $net, 2);
-            $tax = bcadd($tax, bcsub($gross, $net, 2), 2);
+            $disc = bcadd($disc, $lineDisc, 2);
+            $taxable = bcadd($taxable, $lineTaxable, 2);
+            $tax = bcadd($tax, bcsub($gross, $lineTaxable, 2), 2);
             $total = bcadd($total, $gross, 2);
 
             return [
                 'product_id' => $p->id, 'name' => $p->name, 'sku' => $p->sku, 'unit' => $p->unit, 'qty' => $i->qty,
                 'price' => number_format((float) $p->selling_price, 2, '.', ''), 'tax_rate' => number_format((float) $p->tax_rate, 2, '.', ''),
-                'subtotal' => $net, 'tax' => bcsub($gross, $net, 2), 'total' => $gross,
+                'discount' => $lineDisc, 'discount_percent' => $pct, 'discount_amount' => $lineDisc,
+                'subtotal' => $net, 'taxable' => $lineTaxable, 'tax' => bcsub($gross, $lineTaxable, 2), 'total' => $gross,
                 'available_qty' => $free, 'issue' => $issue,
             ];
         })->values();
@@ -160,7 +175,9 @@ class CartService
             'shop' => ['id' => $shop->id, 'name' => $shop->name],
             'items' => $lines,
             'line_count' => $lines->count(), 'unit_count' => (int) $lines->sum('qty'),
-            'subtotal' => number_format((float) $sub, 2, '.', ''), 'discount_total' => '0.00',
+            'subtotal' => number_format((float) $sub, 2, '.', ''), 'discount_total' => number_format((float) $disc, 2, '.', ''),
+            'discount_percent' => bccomp($sub, '0', 2) > 0 ? number_format(round((float) $disc / (float) $sub * 100, 2), 2, '.', '') : '0.00',
+            'taxable_total' => number_format((float) $taxable, 2, '.', ''),
             'tax_total' => number_format((float) $tax, 2, '.', ''), 'total' => number_format((float) $total, 2, '.', ''),
             'can_checkout' => $lines->isNotEmpty() && ! $issues, 'issues' => $issues,
             'updated_at' => $cart?->updated_at?->toIso8601String(),

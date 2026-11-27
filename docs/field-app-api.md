@@ -212,8 +212,8 @@ Content-Type: application/json
 |---|---|---|---|
 | 1 | `GET /cart?shop_id=1` | | Cart with live totals (empty cart if none) |
 | 2 | `GET /carts` | | Shops with an open cart |
-| 3 | `POST /cart/items` | `{ "shop_id": 1, "product_id": 5, "qty": 3 }` | **Add to cart.** If the product is already there, the quantities are **combined** |
-| 4 | `PATCH /cart/items/{productId}` | `{ "shop_id": 1, "qty": 7 }` | Sets the exact quantity; `0` removes the line |
+| 3 | `POST /cart/items` | `{ "shop_id": 1, "product_id": 5, "qty": 3, "discount_percent": 5 }` | **Add to cart.** If the product is already there, the quantities are **combined**. `discount_percent` is optional: sent, it sets the line discount; left out, the line keeps its discount (0 on a new line) |
+| 4 | `PATCH /cart/items/{productId}` | `{ "shop_id": 1, "qty": 7, "discount_percent": 5 }` | Sets the exact quantity (`0` removes the line); optional `discount_percent` changes the line discount |
 | 5 | `DELETE /cart/items/{productId}?shop_id=1` | | Removes one product |
 | 6 | `DELETE /cart?shop_id=1` | | Empties the cart |
 | 7 | `POST /cart/checkout` | `{ "shop_id": 1, "remarks": "…" }` + **`Idempotency-Key`** header | Places a confirmed order and empties the cart |
@@ -255,7 +255,7 @@ Idempotency-Key: 7b1d0c1e-4f7a-4a0e-9a51-2a6f4b9d8c01
 { "shop_id": 1, "remarks": "Deliver before 11 AM",
   "items": [ { "product_id": 2, "discount_percent": 5 } ] }
 ```
-- `items` is optional and only carries discounts: per cart product, `discount_percent` (0 up to `FIELDAPP_MAX_DISCOUNT_PERCENT`, default 10). Quantities come from the saved cart. Any qty, price, discount amount, subtotal, tax or total in the body is ignored; the server recomputes them (discount on the pre-tax amount, GST on the rest) and saves them on the order, so `GET /orders` shows the same figures. A discount for a product that is not in the cart is a **422** and the cart is kept.
+- Discounts saved on the cart lines (calls 3 and 4) are used automatically. `items` is optional and only overrides them: per cart product, `discount_percent` (0 up to `FIELDAPP_MAX_DISCOUNT_PERCENT`, default 10). Quantities come from the saved cart. Any qty, price, discount amount, subtotal, tax or total in the body is ignored; the server recomputes them (discount on the pre-tax amount, GST on the rest) and saves them on the order, so `GET /orders` shows the same figures. A discount for a product that is not in the cart is a **422** and the cart is kept.
 - Response amounts: `subtotal` is before discount; `discount_total`; `taxable_total` = `subtotal` − `discount_total`; `tax_total`; `total`. Example: 2 × 195.00 @ 5% GST with 5% off → `subtotal 390.00`, `discount_total 19.50`, `taxable_total 370.50`, `tax_total 18.52`, `total 389.02`.
 - **201** returns the created order (same shape as `GET /orders/{id}`, `status: "confirmed"`), and the cart is emptied.
 - **Retry with the same key:** **200**, the same order, header `Idempotent-Replayed: true`. No duplicate order.
@@ -266,9 +266,11 @@ Idempotency-Key: 7b1d0c1e-4f7a-4a0e-9a51-2a6f4b9d8c01
 { "data": {
   "shop": { "id": 1, "name": "Gupta Medicals" },
   "items": [ { "product_id": 5, "name": "Gas Care Drop 30ml", "sku": "SLH-GAS-30", "unit": "bottle", "qty": 5,
-               "price": "175.00", "tax_rate": "5.00", "subtotal": "875.00", "tax": "43.75", "total": "918.75",
+               "price": "175.00", "tax_rate": "5.00", "discount": "43.75", "discount_percent": "5.00", "discount_amount": "43.75",
+               "subtotal": "875.00", "taxable": "831.25", "tax": "41.56", "total": "872.81",
                "available_qty": 20, "issue": null } ],
-  "line_count": 1, "unit_count": 5, "subtotal": "875.00", "discount_total": "0.00", "tax_total": "43.75", "total": "918.75",
+  "line_count": 1, "unit_count": 5, "subtotal": "875.00", "discount_total": "43.75", "discount_percent": "5.00",
+  "taxable_total": "831.25", "tax_total": "41.56", "total": "872.81",
   "can_checkout": true, "issues": [], "updated_at": "2026-11-01T10:20:00+05:30" } }
 ```
 - **`issue` per line:** `null`, `"insufficient_stock"` (stock dropped below the cart quantity since it was added) or `"inactive"` (the product was withdrawn). `can_checkout` is `false` while any issue exists; `issues[]` holds readable messages.

@@ -31,24 +31,35 @@ class CartController extends FieldController
         ])->values()]);
     }
 
-    /** POST /cart/items { shop_id, product_id, qty } — adds to an existing line if the product is already there. */
+    /**
+     * POST /cart/items { shop_id, product_id, qty, discount_percent? } — adds to an existing line if the product is
+     * already there. discount_percent sets the line's discount; leave it out to keep the current one (0 on a new line).
+     */
     public function add(Request $r)
     {
         $shop = $this->shop($r, true);
-        $d = $r->validate(['product_id' => 'required|integer', 'qty' => 'required|integer|min:1|max:'.CartService::MAX_QTY]);
-        $cart = $this->carts->add($r->user(), $shop, (int) $d['product_id'], (int) $d['qty']);
+        [$discRules, $discMessages] = $this->discountRules('discount_percent');
+        $d = $r->validate(['product_id' => 'required|integer', 'qty' => 'required|integer|min:1|max:'.CartService::MAX_QTY] + $discRules, $discMessages);
+        $cart = $this->carts->add($r->user(), $shop, (int) $d['product_id'], (int) $d['qty'], self::pct($d));
 
         return response()->json(['data' => $this->carts->summary($cart->fresh(), $shop)]);
     }
 
-    /** PATCH /cart/items/{product} { shop_id, qty } — sets the quantity; 0 removes the line. */
+    /** PATCH /cart/items/{product} { shop_id, qty, discount_percent? } — sets the quantity (0 removes the line) and optionally the discount. */
     public function update(Request $r, int $product)
     {
         $shop = $this->shop($r, true);
-        $qty = (int) $r->validate(['qty' => 'required|integer|min:0|max:'.CartService::MAX_QTY])['qty'];
-        $cart = $this->carts->setQty($r->user(), $shop, $product, $qty);
+        [$discRules, $discMessages] = $this->discountRules('discount_percent');
+        $d = $r->validate(['qty' => 'required|integer|min:0|max:'.CartService::MAX_QTY] + $discRules, $discMessages);
+        $cart = $this->carts->setQty($r->user(), $shop, $product, (int) $d['qty'], self::pct($d));
 
         return response()->json(['data' => $this->carts->summary($cart->fresh(), $shop)]);
+    }
+
+    /** discount_percent from validated input: null when it was not sent (keep the line's current discount). */
+    private static function pct(array $d): ?float
+    {
+        return array_key_exists('discount_percent', $d) && $d['discount_percent'] !== null ? round((float) $d['discount_percent'], 2) : null;
     }
 
     /** DELETE /cart/items/{product}?shop_id= */
@@ -80,7 +91,9 @@ class CartController extends FieldController
         $d = $r->validate(['remarks' => 'nullable|string|max:500', 'items' => 'nullable|array|max:100',
             'items.*.product_id' => 'required|integer'] + $discRules, $discMessages);
         $this->attendance->assertOnDuty($r->user());
-        [$order, $replayed] = $this->carts->checkout($r->user(), $shop, $key, $d['remarks'] ?? null, $this->discountsFrom($d['items'] ?? []));
+        // Items that carry a discount_percent override the discount saved on the cart line; others keep it.
+        $sent = array_filter($d['items'] ?? [], fn ($i) => isset($i['discount_percent']));
+        [$order, $replayed] = $this->carts->checkout($r->user(), $shop, $key, $d['remarks'] ?? null, $this->discountsFrom($sent));
 
         return $this->created(new OrderResource($order->fresh(['shop', 'staff', 'lines.product', 'invoice'])), $replayed);
     }

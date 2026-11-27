@@ -349,7 +349,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"shop_id\": {{shop_id}},\n  \"product_id\": {{product_id}},\n  \"qty\": 3\n}",
+              "raw": "{\n  \"shop_id\": {{shop_id}},\n  \"product_id\": {{product_id}},\n  \"qty\": 3,\n  \"discount_percent\": 5\n}",
               "options": { "raw": { "language": "json" } }
             },
             "url": { "raw": "{{base_url}}/api/app/cart/items", "host": ["{{base_url}}"], "path": ["api", "app", "cart", "items"] }
@@ -367,7 +367,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"shop_id\": {{shop_id}},\n  \"qty\": 7\n}",
+              "raw": "{\n  \"shop_id\": {{shop_id}},\n  \"qty\": 7,\n  \"discount_percent\": 5\n}",
               "options": { "raw": { "language": "json" } }
             },
             "url": { "raw": "{{base_url}}/api/app/cart/items/{{product_id}}", "host": ["{{base_url}}"], "path": ["api", "app", "cart", "items", "{{product_id}}"] }
