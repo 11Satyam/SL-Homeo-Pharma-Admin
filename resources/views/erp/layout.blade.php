@@ -23,16 +23,17 @@
       <div><div class="brand-name">SL Distribution</div><div class="brand-sub">{{ $u->distributor?->business_name ?? 'Head office' }}</div></div>
     </div>
     <nav class="side-nav">
+      @php($navActive = \App\Support\AdminNav::active())
       @foreach(\App\Support\AdminNav::groups() as $group => $items)
         @php($visible = array_filter($items, fn ($i) => ! $i[3] || $u->hasRole(...$i[3])))
         @if($visible)
           <div class="side-group grp-{{ Str::slug($group) }}">{{ $group }}</div>
           @foreach($visible as [$r, $label, $icon])
-            @if(request()->routeIs($r) || request()->routeIs($r.'.*') || ($r === 'erp.shops' && request()->routeIs('erp.shop')) || ($r === 'erp.invoices' && request()->routeIs('erp.invoice')))
+            @if($r === $navActive)
               @php($pageIcon = $icon) @php($pageGroup = $group)
             @endif
             @php($c = $navAlerts[$r] ?? null)
-            <a href="{{ route($r) }}" class="grp-{{ Str::slug($group) }} {{ request()->routeIs($r) || request()->routeIs($r.'.*') || ($r === 'erp.shops' && request()->routeIs('erp.shop')) || ($r === 'erp.invoices' && request()->routeIs('erp.invoice')) ? 'active' : '' }}"
+            <a href="{{ route($r) }}" class="grp-{{ Str::slug($group) }} {{ $r === $navActive ? 'active' : '' }}"
                @if(request()->routeIs($r)) aria-current="page" @endif>
               <x-icon :name="$icon"/><span>{{ $label }}</span>
               @if($c && $c['count'] > 0)<span class="count {{ $c['hot'] ? 'hot' : '' }}" title="{{ $c['title'] }}">{{ $c['count'] > 99 ? '99+' : $c['count'] }}</span>@endif

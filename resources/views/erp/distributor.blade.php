@@ -11,6 +11,7 @@
   <a href="{{ route('erp.transfers', ['new' => 1, 'to' => $loc->id]) }}" class="btn btn-primary"><x-icon name="send" size="sm"/>Allocate stock</a>
   <a href="{{ route('erp.transfers', ['new' => 1, 'from' => $loc->id]) }}" class="btn btn-light"><x-icon name="truck" size="sm"/>Transfer out</a>
   <button type="button" class="btn btn-light" data-open="stock-op"><x-icon name="edit" size="sm"/>Damage / adjust</button>
+  <a href="{{ route('erp.finance.distributor', $distributor) }}" class="btn btn-light"><x-icon name="rupee" size="sm"/>Payments &amp; dues</a>
 @endsection
 @section('content')
 @unless($metrics['reconciled'])

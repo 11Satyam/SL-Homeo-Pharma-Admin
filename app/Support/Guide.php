@@ -53,6 +53,8 @@ final class Guide
             'staff expense(s) to review', 'Approve or reject each claim from the mobile app.', route('erp.expenses', ['status' => 'submitted']), 'Review expenses');
         $add($u->hasRole('admin', 'distributor', 'staff', 'accounts_manager'), fn () => $scope(Invoice::query())->overdue()->count(), 'overdue invoice(s)',
             'These shops are past their payment date. Follow up and record the payment.', route('erp.invoices', ['status' => 'overdue']), 'See who owes');
+        $add($u->hasRole('admin', 'accounts_manager'), fn () => \App\Models\DistributorInvoice::overdue()->distinct()->count('distributor_id'), 'distributor(s) with overdue payments',
+            'Stock transfer invoices are past their due date. Send a reminder or record the payment.', route('erp.finance', ['status' => 'overdue']), 'See who owes');
         $add($u->hasRole('admin', 'inventory_manager', 'distributor'), fn () => self::lowStock($u)->count(), 'product(s) low on stock',
             $did ? 'Ask the company to send more stock.' : 'Receive more stock or reorder from your supplier.', route('erp.stock'), 'See stock');
 

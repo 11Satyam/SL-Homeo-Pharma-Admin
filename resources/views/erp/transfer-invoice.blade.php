@@ -12,6 +12,13 @@
   <button type="button" class="btn btn-primary" onclick="window.print()"><x-icon name="printer" size="sm"/>Print / PDF</button>
 @endsection
 @section('content')
+@if($billed ?? null)
+  <div class="callout mb-3 no-print align-items-center"><x-icon name="rupee" size="sm"/>
+    <span class="flex-fill">Payment: <x-erp.status :value="$billed->paymentStatus()"/> · Paid <b class="amt-paid">{{ Fmt::inr($billed->paidAmount()) }}</b> of {{ Fmt::inr($billed->total) }}
+      @if(bccomp($billed->pendingAmount(), '0', 2) > 0) · <span class="amt-pending">{{ Fmt::inr($billed->pendingAmount()) }}</span> pending, due {{ $billed->due_date->format('d M Y') }}@endif</span>
+    <a href="{{ route('erp.finance.invoice', $billed) }}" class="btn btn-sm btn-light">Payments<x-icon name="arrow-right" size="sm"/></a>
+  </div>
+@endif
 <article class="panel doc" id="print">
   <header class="doc-head">
     <div>

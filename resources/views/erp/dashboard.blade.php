@@ -31,6 +31,23 @@
     </div>
   @endif
 </section>
+@if($finance)
+{{-- Financial overview: company → distributor payments. Same figures as Distributor Outstanding. --}}
+<div class="d-flex align-items-end justify-content-between flex-wrap gap-2 mb-2">
+  <div><h2 class="h6 fw-bold mb-0">Financial overview · distributor payments</h2><div class="text-muted small">Stock transferred to distributors, payments received and what is still pending</div></div>
+  <a href="{{ route('erp.finance') }}" class="small fw-semibold">Distributor-wise outstanding<x-icon name="arrow-right" size="sm"/></a>
+</div>
+@include('erp.finance.partials.kpis', ['kpis' => $finance])
+@if($finance['top']->count())
+<section class="panel mb-3">
+  <div class="panel-head"><div><h2>Highest pending distributors</h2><p class="hint">Who owes the most right now · red = has overdue invoices</p></div><a href="{{ route('erp.finance') }}" class="small">All distributors</a></div>
+  <div class="panel-body">
+    <x-erp.hbars :rows="$finance['top']->map(fn ($x) => [$x->distributor->business_name, (float) $x->pending, Fmt::inr($x->pending).' pending'.(bccomp($x->overdue, '0', 2) > 0 ? ' · '.Fmt::inr($x->overdue).' overdue' : ''), bccomp($x->overdue, '0', 2) > 0 ? 'bad' : 'warn', route('erp.finance.distributor', $x->distributor)])->all()"/>
+  </div>
+</section>
+@endif
+<h2 class="h6 fw-bold mb-2">Sales &amp; operations</h2>
+@endif
 {{-- KPI row --}}
 <div class="row g-3 mb-3">
   <div class="col-sm-6 col-xl-3">

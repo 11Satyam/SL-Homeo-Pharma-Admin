@@ -12,7 +12,7 @@ use RuntimeException;
 /** Draft -> approved -> in_transit -> partially_received | received. */
 class TransferService
 {
-    public function __construct(private StockService $stock) {}
+    public function __construct(private StockService $stock, private DistributorBilling $billing) {}
 
     /**
      * $lines: [product_id => qty]. $discounts: [product_id => discount %, 0–100]. Rate and GST are snapshotted
@@ -63,6 +63,8 @@ class TransferService
                 $this->stock->move($l->product_id, $t->from, $transit, $l->qty, 'transfer_dispatch', "tr-{$t->id}-d-{$l->id}", $t->number);
             }
             $t->update(['status' => 'in_transit', 'dispatched_at' => now()]);
+            // Goods have left for a distributor: raise what they owe for them (same transaction, one invoice per transfer).
+            $this->billing->invoiceForTransfer($t);
         });
     }
 

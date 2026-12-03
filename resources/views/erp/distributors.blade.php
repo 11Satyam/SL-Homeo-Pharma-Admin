@@ -31,6 +31,7 @@
           <details class="menu"><summary class="btn btn-sm btn-ghost" aria-label="Actions for {{ $d->business_name }}"><x-icon name="more"/></summary>
             <div class="menu-pop">
               <a class="mi" href="{{ route('erp.distributors.show', $d) }}"><x-icon name="eye" size="sm"/>Details &amp; stock</a>
+              <a class="mi" href="{{ route('erp.finance.distributor', $d) }}"><x-icon name="rupee" size="sm"/>Payments &amp; dues</a>
               <button type="button" class="mi" data-open="edit-dist-{{ $d->id }}"><x-icon name="edit" size="sm"/>Edit details…</button>
               <button type="button" class="mi" data-open="geo-{{ $d->id }}"><x-icon name="pin" size="sm"/>Attendance geofence…</button>
               <a class="mi" href="{{ route('erp.shops') }}"><x-icon name="store" size="sm"/>View shops</a>
@@ -72,7 +73,8 @@
     <x-erp.field form="add-dist" class="col-md-6" name="phone" label="Phone" type="tel" maxlength="30"/>
     <x-erp.field form="add-dist" class="col-md-7" name="email" label="Login email" type="email" required help="The activation link is sent here."/>
     <x-erp.field form="add-dist" class="col-md-5" name="credit_limit" label="Credit limit (₹)" type="number" step="0.01" min="0"/>
-    <x-erp.field form="add-dist" class="col-12" name="address" label="Address" maxlength="500"/>
+    <x-erp.field form="add-dist" class="col-md-8" name="address" label="Address" maxlength="500"/>
+    <x-erp.field form="add-dist" class="col-md-4" name="payment_terms_days" label="Payment terms (days)" type="number" min="0" max="365" step="1" :placeholder="config('finance.default_payment_terms_days')" help="Due date = dispatch date + these days."/>
   </div>
 </x-erp.modal>
 @endsection

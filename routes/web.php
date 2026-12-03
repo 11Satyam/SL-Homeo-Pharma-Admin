@@ -16,6 +16,7 @@ Route::get('/video', [HomeController::class, 'video']);
 
 // ---------------- Distribution ERP ----------------
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\DistributorFinanceController as F;
 use App\Http\Controllers\DistributorStockController as DS;
 use App\Http\Controllers\ErpController as E;
 
@@ -84,6 +85,25 @@ Route::prefix('erp')->name('erp.')->middleware(['auth', 'role'])->group(function
         Route::get('/transfers/stock', [E::class, 'transferStock'])->name('transfers.stock');
     });
     Route::middleware('role:viewer')->get('/audit', [E::class, 'audit'])->name('audit');
+
+    // Distributor finance (company → distributor receivables). Read: admin, accounts manager, viewer. Change money: admin, accounts manager.
+    Route::prefix('finance')->name('finance')->middleware('role:accounts_manager,viewer')->group(function () {
+        Route::get('/', [F::class, 'index'])->name('');
+        Route::get('/report', [F::class, 'report'])->name('.report');
+        Route::get('/distributors/{distributor}', [F::class, 'show'])->whereNumber('distributor')->name('.distributor');
+        Route::get('/invoices/{invoice}', [F::class, 'invoice'])->whereNumber('invoice')->name('.invoice');
+        Route::get('/payments/{payment}', [F::class, 'receipt'])->whereNumber('payment')->name('.receipt');
+        Route::get('/payments/{payment}/proof', [F::class, 'proof'])->whereNumber('payment')->name('.proof');
+        Route::middleware('role:accounts_manager')->group(function () {
+            Route::post('/distributors/{distributor}/payments', [F::class, 'storePayment'])->whereNumber('distributor')->name('.payments.store');
+            Route::post('/distributors/{distributor}/apply-advance', [F::class, 'applyAdvances'])->whereNumber('distributor')->name('.advance.apply');
+            Route::post('/distributors/{distributor}/remind', [F::class, 'remind'])->whereNumber('distributor')->middleware('throttle:30,1')->name('.remind');
+            Route::post('/payments/{payment}/allocate', [F::class, 'allocate'])->whereNumber('payment')->name('.payments.allocate');
+            Route::post('/payments/{payment}/reverse', [F::class, 'reversePayment'])->whereNumber('payment')->name('.payments.reverse');
+            Route::post('/allocations/{allocation}/release', [F::class, 'releaseAllocation'])->whereNumber('allocation')->name('.allocations.release');
+            Route::post('/invoices/{invoice}/cancel', [F::class, 'cancelInvoice'])->whereNumber('invoice')->name('.invoices.cancel');
+        });
+    });
     // Admin-only: Role middleware always admits admin, and no real role is named "__admin_only".
     Route::middleware('role:__admin_only')->group(function () {
         Route::get('/distributors', [E::class, 'distributors'])->name('distributors');

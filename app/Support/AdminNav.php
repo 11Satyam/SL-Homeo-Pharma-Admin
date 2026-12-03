@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\DistributorInvoice;
 use App\Models\Expense;
 use App\Models\Invoice;
 use App\Models\Order;
@@ -16,6 +17,19 @@ use App\Models\User;
  */
 final class AdminNav
 {
+    /** Who may see company → distributor finance (head-office roles only; never distributor or staff logins). */
+    public const FINANCE = ['admin', 'accounts_manager', 'viewer'];
+
+    /** The nav route to highlight: the most specific item whose route (or a child route) is the current page. */
+    public static function active(): ?string
+    {
+        $aliases = ['erp.shops' => 'erp.shop', 'erp.invoices' => 'erp.invoice'];
+
+        return collect(self::groups())->flatten(1)->pluck(0)
+            ->filter(fn ($r) => request()->routeIs($r, $r.'.*') || (isset($aliases[$r]) && request()->routeIs($aliases[$r])))
+            ->sortByDesc(fn ($r) => strlen($r))->first();
+    }
+
     public static function groups(): array
     {
         $field = ['admin', 'distributor', 'accounts_manager', 'viewer'];
@@ -33,6 +47,10 @@ final class AdminNav
                 ['erp.invoices', 'Invoices & Outstanding', 'file', []],
                 ['erp.payments', 'Payments & Collections', 'wallet', []],
                 ['erp.shops', 'Shops', 'store', []],
+            ],
+            'Finance' => [
+                ['erp.finance', 'Distributor Outstanding', 'rupee', self::FINANCE],
+                ['erp.finance.report', 'Outstanding Report', 'ledger', self::FINANCE],
             ],
             'Field team' => [
                 ['erp.attendance', 'Staff Attendance', 'pin', $field],
@@ -67,6 +85,11 @@ final class AdminNav
         if ($u->hasRole('admin', 'distributor', 'accounts_manager', 'viewer')) {
             $exp = $scope(Expense::where('status', 'submitted'))->count();
             $a['erp.expenses'] = ['count' => $exp, 'hot' => false, 'title' => $exp.' expenses to review', 'text' => 'Submitted from the field app', 'icon' => 'receipt', 'tone' => 'warn'];
+        }
+
+        if (! $did && $u->hasRole(...self::FINANCE)) {
+            $late = DistributorInvoice::overdue()->distinct()->count('distributor_id');
+            $a['erp.finance'] = ['count' => $late, 'hot' => $late > 0, 'title' => $late.' distributors overdue', 'text' => 'Stock transfer invoices past their due date', 'icon' => 'rupee', 'tone' => 'bad'];
         }
 
         if (! $did) {

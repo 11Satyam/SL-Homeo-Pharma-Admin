@@ -135,6 +135,8 @@ class ErpController extends Controller
 
         return view('erp.dashboard', [
             'did' => $did,
+            // Company → distributor receivables: head-office finance roles only (never distributor/staff logins).
+            'finance' => ! $did && auth()->user()->hasRole(...\App\Support\AdminNav::FINANCE) ? app(\App\Services\DistributorAccounts::class)->kpis() : null,
             'stats' => [
                 'sales30' => $sales30, 'salesPrev30' => $salesPrev30,
                 'salesToday' => (float) $this->scoped(Invoice::whereDate('issue_date', today()))->sum('total'),
@@ -418,11 +420,13 @@ class ErpController extends Controller
         $d = $r->validate([
             'business_name' => 'required|max:255', 'contact_person' => 'nullable|max:255', 'phone' => 'nullable|max:30',
             'email' => 'nullable|email|max:255', 'area' => 'nullable|max:100', 'address' => 'nullable|max:500',
-            'credit_limit' => 'nullable|numeric|min:0',
+            'credit_limit' => 'nullable|numeric|min:0', 'payment_terms_days' => 'nullable|integer|min:0|max:365',
         ]);
         if (Distributor::whereRaw('LOWER(business_name) = ?', [Str::lower(trim($d['business_name']))])->where('id', '!=', $distributor->id)->exists()) {
             $this->fail('business_name', "Another distributor is already called \"{$d['business_name']}\".");
         }
+        // Blank keeps the current terms (applies to invoices raised from now on; existing due dates do not move).
+        $d['payment_terms_days'] = (int) ($d['payment_terms_days'] ?? $distributor->payment_terms_days);
         $before = $distributor->only(array_keys($d));
         DB::transaction(function () use ($distributor, $d) {
             $distributor->update($d + ['credit_limit' => $d['credit_limit'] ?? 0]);
@@ -439,7 +443,7 @@ class ErpController extends Controller
         $d = $r->validate([
             'business_name' => 'required|max:255', 'contact_person' => 'nullable|max:255', 'phone' => 'nullable|max:30',
             'email' => 'required|email|unique:users,email', 'area' => 'nullable|max:100', 'address' => 'nullable|max:500',
-            'credit_limit' => 'nullable|numeric|min:0',
+            'credit_limit' => 'nullable|numeric|min:0', 'payment_terms_days' => 'nullable|integer|min:0|max:365',
         ], ['email.unique' => 'Someone already signs in with this email. Use a different email for the distributor owner.']);
         if (Distributor::whereRaw('LOWER(business_name) = ?', [Str::lower(trim($d['business_name']))])->exists()) {
             $this->fail('business_name', "A distributor called \"{$d['business_name']}\" is already registered.");
@@ -667,7 +671,8 @@ class ErpController extends Controller
     {
         abort_unless($this->scopedTransfers()->whereKey($transfer->id)->exists(), 403);
 
-        return view('erp.transfer-invoice', ['t' => $transfer->load('from', 'to.distributor', 'lines.product')]);
+        return view('erp.transfer-invoice', ['t' => $transfer->load('from', 'to.distributor', 'lines.product'),
+            'billed' => auth()->user()->hasRole(...\App\Support\AdminNav::FINANCE) ? \App\Models\DistributorInvoice::withMoney()->where('transfer_id', $transfer->id)->first() : null]);
     }
 
     public function transferAction(Request $r, Transfer $transfer, string $action)

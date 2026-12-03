@@ -18,7 +18,21 @@ final class Fmt
         'paid' => ['ok', 'Paid'], 'overdue' => ['bad', 'Overdue'], 'partial' => ['warn', 'Part paid'], 'unpaid' => ['info', 'Unpaid'],
         'checked_in' => ['info', 'Checked in'], 'checked_out' => ['ok', 'Checked out'],
         'low' => ['bad', 'Low stock'], 'healthy' => ['ok', 'Healthy'], 'out' => ['bad', 'Out of stock'],
+        'reversed' => ['bad', 'Reversed'], 'no_dues' => ['neutral', 'No dues'], 'open' => ['info', 'Open'],
     ];
+
+    /** Indian digit grouping: ₹1,50,000 / ₹12,50,000.50. Whole rupees unless the amount has paise (or $dp is forced). */
+    public static function inr($v, ?int $dp = null): string
+    {
+        $v = round((float) $v, 2);
+        $dp ??= abs($v - round($v)) >= 0.005 ? 2 : 0;
+        [$int, $dec] = array_pad(explode('.', number_format(abs($v), $dp, '.', '')), 2, null);
+        if (strlen($int) > 3) {
+            $int = preg_replace('/\B(?=(\d{2})+(?!\d))/', ',', substr($int, 0, -3)).','.substr($int, -3);
+        }
+
+        return ($v < 0 ? '-' : '').'₹'.$int.($dec !== null ? '.'.$dec : '');
+    }
 
     public static function money($v, int $dp = 2): string
     {

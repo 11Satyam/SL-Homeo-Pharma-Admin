@@ -7,6 +7,7 @@
     <x-erp.field :form="'edit-dist-'.$d->id" class="col-md-6" name="phone" label="Phone" type="tel" maxlength="30" :value="$d->phone"/>
     <x-erp.field :form="'edit-dist-'.$d->id" class="col-md-7" name="email" label="Business email" type="email" :value="$d->email" help="Printed on invoices. Not the login email."/>
     <x-erp.field :form="'edit-dist-'.$d->id" class="col-md-5" name="credit_limit" label="Credit limit (₹)" type="number" step="0.01" min="0" :value="$d->credit_limit"/>
-    <x-erp.field :form="'edit-dist-'.$d->id" class="col-12" name="address" label="Address" maxlength="500" :value="$d->address"/>
+    <x-erp.field :form="'edit-dist-'.$d->id" class="col-md-8" name="address" label="Address" maxlength="500" :value="$d->address"/>
+    <x-erp.field :form="'edit-dist-'.$d->id" class="col-md-4" name="payment_terms_days" label="Payment terms (days)" type="number" min="0" max="365" step="1" :value="$d->payment_terms_days" help="Due date = dispatch date + these days."/>
   </div>
 </x-erp.modal>
