@@ -118,7 +118,8 @@ class TransferFormAndWarehouseTest extends TestCase
 
         $this->get(route('erp.transfers.invoice', $t))->assertOk()
             ->assertSee($t->invoiceNumber())->assertSee('12 Market Rd')
-            ->assertSee('₹1,110.00', false)->assertSee('− ₹100.00', false)->assertSee('10%');
+            ->assertSee('₹1,110.00', false)->assertSee('− ₹100.00', false)->assertSee('10%')
+            ->assertSee('Dispatched from <b>SL Pharma Warehouse</b>', false)->assertSee('30049014');
 
         $other = Distributor::create(['business_name' => 'Beta']);
         $viewer = User::create(['name' => 'B', 'email' => 'b@x.test', 'password' => 'secret-password', 'role' => 'distributor', 'distributor_id' => $other->id]);

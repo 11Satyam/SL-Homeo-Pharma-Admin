@@ -23,7 +23,7 @@
   <header class="doc-head">
     <div>
       @include('erp.partials.letterhead')
-      <div class="text-muted small">Dispatched from <b>{{ $t->from->name }}</b></div>
+      <div class="text-muted small">Dispatched from <b>{{ $t->from->is(\App\Models\Location::mainWarehouse()) ? 'SL Pharma Warehouse' : $t->from->name }}</b></div>
     </div>
     <div class="text-md-end">
       <div class="text-muted small text-uppercase fw-semibold" style="letter-spacing:.08em">Transfer invoice</div>
