@@ -211,7 +211,7 @@ class DistributorAccounts
     /** Prefilled reminder text: one invoice, or every open invoice of the distributor. */
     public function reminderMessage(Distributor $d, ?DistributorInvoice $invoice = null): string
     {
-        $company = config('finance.company_name', 'SL Homeo Pharma');
+        $company = config('finance.company_name', 'SL Homoeo Pharma');
         $lines = ["Dear {$d->business_name},", '', "This is a payment reminder from {$company}.", ''];
         if ($invoice) {
             $lines[] = 'Invoice: '.$invoice->number;

@@ -3,7 +3,7 @@
 @section('title', 'Staff Attendance')
 @section('crumb')<span>Field team</span>@endsection
 @section('subtitle', 'Check-in and check-out times are recorded by the server. Locations are as reported by the staff member’s device and are not independently verified.')
-@php($tz = \App\Support\BusinessDay::tz())
+@php($tz = 'Asia/Kolkata')
 @php($outside = $rows->filter(fn ($a) => $a->check_in_within_geofence === false || $a->check_out_within_geofence === false)->count())
 @section('content')
 <div class="row g-3 mb-3">
@@ -21,7 +21,7 @@
   </form>
   @if($rows->count())
   <div class="table-wrap"><table class="table table-hover">
-    <thead><tr><th>Date</th><th>Staff</th><th>Check-in</th><th>Check-out</th><th class="text-end">Hours</th><th>Status</th><th>Remarks</th></tr></thead>
+    <thead><tr><th>Date</th><th>Staff</th><th>Check-in <span class="text-muted fw-normal">(IST)</span></th><th>Check-out <span class="text-muted fw-normal">(IST)</span></th><th class="text-end">Hours</th><th>Status</th><th>Remarks</th></tr></thead>
     <tbody>
     @foreach($rows as $a)
       <tr>
@@ -29,7 +29,7 @@
         <td><span class="d-flex align-items-center gap-2"><span class="avatar sm" style="background: {{ Fmt::avatarColor($a->user->name) }}">{{ Fmt::initials($a->user->name) }}</span><span>{{ $a->user->name }}<span class="cell-sub">{{ $a->distributor->business_name }}</span></span></span></td>
         @foreach(['check_in', 'check_out'] as $p)
           <td>@if($a->{$p.'_at'})
-            <b class="num">{{ $a->{$p.'_at'}->setTimezone($tz)->format('H:i') }}</b>
+            <b class="num">{{ $a->{$p.'_at'}->setTimezone($tz)->format('h:i A') }} <small class="text-muted">IST</small></b>
             @php($fence = $a->{$p.'_within_geofence'})
             @if($fence === true)<span class="badge-s ok ms-1"><span class="dot"></span>Inside</span>@elseif($fence === false)<span class="badge-s bad ms-1" data-tip="Outside geofence|{{ Fmt::num($a->{$p.'_distance_m'}) }} m from office"><span class="dot"></span>{{ Fmt::num($a->{$p.'_distance_m'}) }} m out</span>@endif
             @php($coords = round($a->{$p.'_lat'}, 5).', '.round($a->{$p.'_lng'}, 5))

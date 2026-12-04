@@ -466,7 +466,7 @@ class DistributorFinanceTest extends TestCase
         $i = $this->ship($d, ['A' => 100]);
         $this->pay($d, '20000', [$i->id => '20000']);
         $msg = app(DistributorAccounts::class)->reminderMessage($d, $i);
-        foreach (['Dear Remind Pharma', 'Invoice: '.$i->number, 'Invoice Amount: ₹50,000', 'Amount Received: ₹20,000', 'Outstanding Amount: ₹30,000', 'SL Homeo Pharma'] as $part) {
+        foreach (['Dear Remind Pharma', 'Invoice: '.$i->number, 'Invoice Amount: ₹50,000', 'Amount Received: ₹20,000', 'Outstanding Amount: ₹30,000', 'SL Homoeo Pharma'] as $part) {
             $this->assertStringContainsString($part, $msg);
         }
 

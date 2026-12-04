@@ -23,7 +23,7 @@
     <article class="panel doc" id="print" style="max-width:none">
       <header class="doc-head">
         <div>
-          <div class="d-flex align-items-center gap-2 mb-3"><span class="brand-mark" style="width:30px;height:30px;font-size:.75rem">SL</span><b>{{ config('finance.company_name') }}</b></div>
+          @include('erp.partials.letterhead')
           <div class="text-muted small text-uppercase fw-semibold mb-1" style="letter-spacing:.06em">Billed to</div>
           <div class="fw-semibold">{{ $dist->business_name }} <span class="mono small text-muted">{{ $dist->code }}</span></div>
           <div class="text-muted small">{{ collect([$dist->contact_person, $dist->phone])->filter()->implode(' · ') }}@if($dist->address)<br>{{ $dist->address }}@endif</div>
@@ -40,9 +40,9 @@
       </header>
       <div class="doc-body">
         <div class="table-wrap"><table class="table">
-          <thead><tr><th>#</th><th>Product</th><th class="text-end">Qty</th><th class="text-end">Rate</th><th class="text-end">Gross</th><th class="text-end">Disc.</th><th class="text-end">Taxable</th><th class="text-end">GST</th><th class="text-end">Amount</th></tr></thead>
+          <thead><tr><th>#</th><th>Product</th><th>HSN</th><th class="text-end">Qty</th><th class="text-end">Rate</th><th class="text-end">Gross</th><th class="text-end">Disc.</th><th class="text-end">Taxable</th><th class="text-end">GST</th><th class="text-end">Amount</th></tr></thead>
           <tbody>@foreach($invoice->items as $n => $l)
-            <tr><td class="text-muted">{{ $n + 1 }}</td><td>{{ $l->product_name }}<span class="cell-sub mono">{{ $l->sku }}</span></td>
+            <tr><td class="text-muted">{{ $n + 1 }}</td><td>{{ $l->product_name }}<span class="cell-sub mono">{{ $l->sku }}</span></td><td class="mono">{{ config('finance.hsn_code') }}</td>
               <td class="text-end num">{{ Fmt::num($l->qty) }} {{ $l->unit }}</td><td class="text-end num">{{ Fmt::inr($l->unit_price, 2) }}</td><td class="text-end num">{{ Fmt::inr($l->gross, 2) }}</td>
               <td class="text-end num">@if((float) $l->discount > 0){{ (float) $l->discount_pct }}%<span class="cell-sub">− {{ Fmt::inr($l->discount, 2) }}</span>@else—@endif</td>
               <td class="text-end num">{{ Fmt::inr($l->taxable, 2) }}</td><td class="text-end num">{{ (float) $l->tax_rate }}%<span class="cell-sub">{{ Fmt::inr($l->tax, 2) }}</span></td>

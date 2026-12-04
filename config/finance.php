@@ -23,5 +23,14 @@ return [
     // Country code prefixed to 10-digit mobile numbers for WhatsApp click-to-chat.
     'whatsapp_country_code' => '91',
 
-    'company_name' => env('FINANCE_COMPANY_NAME', 'SL Homeo Pharma'),
+    'company_name' => env('FINANCE_COMPANY_NAME', 'SL Homoeo Pharma'),
+
+    // Letterhead printed on invoices and receipts.
+    'company_address' => env('FINANCE_COMPANY_ADDRESS', '364, Atul Plaza, Near Post Office Chauraha, Sultanpur - 228001'),
+    'drug_licence_no' => env('FINANCE_DRUG_LICENCE_NO', '2022/03'),
+    'company_mobile' => env('FINANCE_COMPANY_MOBILE', '9112566707'),
+    'company_web' => env('FINANCE_COMPANY_WEB', 'Slhomoeopharma.com'),
+
+    // HSN code printed against every line on invoices (homoeopathic medicaments).
+    'hsn_code' => env('INVOICE_HSN_CODE', '30049014'),
 ];

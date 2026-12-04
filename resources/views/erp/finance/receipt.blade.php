@@ -22,7 +22,7 @@
 <article class="panel doc" id="print">
   <header class="doc-head">
     <div>
-      <div class="d-flex align-items-center gap-2 mb-3"><span class="brand-mark" style="width:30px;height:30px;font-size:.75rem">SL</span><b>{{ config('finance.company_name') }}</b></div>
+      @include('erp.partials.letterhead')
       <div class="text-muted small text-uppercase fw-semibold mb-1" style="letter-spacing:.06em">Received from</div>
       <div class="fw-semibold">{{ $p->distributor->business_name }} <span class="mono small text-muted">{{ $p->distributor->code }}</span></div>
       <div class="text-muted small">{{ collect([$p->distributor->contact_person, $p->distributor->phone])->filter()->implode(' · ') }}@if($p->distributor->address)<br>{{ $p->distributor->address }}@endif</div>

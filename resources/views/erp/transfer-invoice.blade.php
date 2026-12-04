@@ -22,7 +22,7 @@
 <article class="panel doc" id="print">
   <header class="doc-head">
     <div>
-      <div class="d-flex align-items-center gap-2 mb-3"><span class="brand-mark" style="width:30px;height:30px;font-size:.75rem">SL</span><b>SL Distribution</b></div>
+      @include('erp.partials.letterhead')
       <div class="text-muted small">Dispatched from <b>{{ $t->from->name }}</b></div>
     </div>
     <div class="text-md-end">
@@ -43,9 +43,9 @@
       @else<div class="text-muted small">{{ Fmt::label($t->to->type) }}</div>@endif
     </div>
     <div class="table-wrap"><table class="table">
-      <thead><tr><th>#</th><th>Product</th><th class="text-end">Qty</th><th class="text-end">Rate</th><th class="text-end">Gross</th><th class="text-end">Disc.</th><th class="text-end">Taxable</th><th class="text-end">GST</th><th class="text-end">Amount</th></tr></thead>
+      <thead><tr><th>#</th><th>Product</th><th>HSN</th><th class="text-end">Qty</th><th class="text-end">Rate</th><th class="text-end">Gross</th><th class="text-end">Disc.</th><th class="text-end">Taxable</th><th class="text-end">GST</th><th class="text-end">Amount</th></tr></thead>
       <tbody>@foreach($t->lines as $n => $l)@php($a = $l->totals())
-        <tr><td class="text-muted">{{ $n + 1 }}</td><td>{{ $l->product->name }}<span class="cell-sub mono">{{ $l->product->sku }}</span></td>
+        <tr><td class="text-muted">{{ $n + 1 }}</td><td>{{ $l->product->name }}<span class="cell-sub mono">{{ $l->product->sku }}</span></td><td class="mono">{{ config('finance.hsn_code') }}</td>
           <td class="text-end num">{{ $l->qty }} {{ $l->product->unit }}</td><td class="text-end num">{{ Fmt::money($l->unit_price) }}</td><td class="text-end num">{{ Fmt::money($a['gross']) }}</td>
           <td class="text-end num">@if($a['discount'] > 0){{ (float) $l->discount_pct }}%<span class="cell-sub">− {{ Fmt::money($a['discount']) }}</span>@else—@endif</td>
           <td class="text-end num">{{ Fmt::money($a['taxable']) }}</td><td class="text-end num">{{ (float) $l->tax_rate }}%<span class="cell-sub">{{ Fmt::money($a['tax']) }}</span></td>
