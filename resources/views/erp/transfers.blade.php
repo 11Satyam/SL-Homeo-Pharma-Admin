@@ -98,7 +98,7 @@
     <div class="row g-3 mb-3">
       <x-erp.field form="new-transfer" class="col-md-4" name="from_location_id" label="From" required id="nt-from">
         {{-- Transfers always leave from Main Warehouse: the only option, fixed. --}}
-        <select id="nt-from" name="from_location_id" class="form-select" aria-readonly="true" tabindex="-1" style="pointer-events:none;background-color:var(--surface-2)">@if($main)<option value="{{ $main->id }}" selected>{{ $main->name }} · {{ Fmt::label($main->type) }}</option>@endif</select>
+        <select id="nt-from" name="from_location_id" class="form-select" aria-readonly="true" tabindex="-1" style="pointer-events:none;background-color:var(--surface-2)">@if($main)<option value="{{ $main->id }}" selected>SL Pharma Warehouse</option>@endif</select>
       </x-erp.field>
       <x-erp.field form="new-transfer" class="col-md-4" name="to_location_id" label="To" required id="nt-to">
         <select id="nt-to" name="to_location_id" class="form-select">@foreach($locations as $l)<option value="{{ $l->id }}" @selected(old('to_location_id') || request('to') ? (old('to_location_id') ?? request('to')) == $l->id : $l->type === 'distributor')>{{ $l->name }} · {{ Fmt::label($l->type) }}{{ $l->distributor?->status === 'inactive' ? ' (inactive)' : '' }}</option>@endforeach</select>

@@ -80,7 +80,8 @@ class TransferFormAndWarehouseTest extends TestCase
         $this->assertSame($main->id, Location::mainWarehouse()->id, 'named Main Warehouse wins over an older warehouse');
         $html = $this->get(route('erp.transfers'))->assertOk()->getContent();
         preg_match('/<select id="nt-from".*?<\/select>/s', $html, $m);
-        $this->assertStringContainsString('Main Warehouse', $m[0]);
+        $this->assertStringContainsString('value="'.$main->id.'"', $m[0]);
+        $this->assertStringContainsString('SL Pharma Warehouse', $m[0]);
         $this->assertStringNotContainsString('Pune Depot', $m[0]);
         $this->assertSame(1, substr_count($m[0], '<option'));
 
