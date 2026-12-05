@@ -10,6 +10,12 @@ class Location extends Model
 
     protected $casts = ['archived_at' => 'datetime'];
 
+    /** The company warehouse's old name "Main Warehouse" is always shown as "SL Pharma Warehouse", even before the rename migration runs. */
+    protected function name(): \Illuminate\Database\Eloquent\Casts\Attribute
+    {
+        return \Illuminate\Database\Eloquent\Casts\Attribute::get(fn ($v) => is_string($v) && strtolower(trim($v)) === 'main warehouse' ? self::MAIN_WAREHOUSE_NAME : $v);
+    }
+
     public function distributor() { return $this->belongsTo(Distributor::class); }
     public function balances() { return $this->hasMany(StockBalance::class); }
 

@@ -131,7 +131,7 @@ class DistributorStockTrackingTest extends TestCase
     public function test_history_includes_legs_that_never_touch_the_distributor_location(): void
     {
         $this->get(route('erp.distributors.show', [$this->dist, 'tab' => 'movements']))->assertOk()
-            ->assertSee('Transfer dispatch')->assertSee('Main Warehouse')->assertSee('Transit damage')
+            ->assertSee('Transfer dispatch')->assertSee('SL Pharma Warehouse')->assertSee('Transit damage')
             ->assertSee('Return (damaged)')->assertSee('City Chemist')->assertSee($this->orderNumber);
     }
 
@@ -143,7 +143,7 @@ class DistributorStockTrackingTest extends TestCase
         $this->get($url.'?tab=movements&kind=out')->assertOk()->assertSee('Sale (delivery)')->assertDontSee('Write-off');
         $this->get($url.'?tab=movements&q=ADJ-')->assertOk()->assertSee('Write-off')->assertDontSee('Sale (delivery)');
         $this->get($url.'?tab=movements&from='.now()->addDay()->toDateString())->assertOk()->assertSee('No movements match these filters');
-        $this->get($url.'?tab=movements&product_id='.$this->p->id)->assertOk()->assertSee('Main Warehouse · 60');
+        $this->get($url.'?tab=movements&product_id='.$this->p->id)->assertOk()->assertSee('SL Pharma Warehouse · 60');
 
         $rows = app(StockTrace::class)->decorate(StockMovement::with('product', 'from', 'to')->orderBy('id')->get(), $this->loc)->keyBy(fn ($x) => $x->m->type);
         $this->assertSame(35, $rows['transfer_receive']->remaining);

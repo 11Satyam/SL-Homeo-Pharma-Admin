@@ -59,7 +59,7 @@ class TransferFormAndWarehouseTest extends TestCase
             ->assertJsonPath('location_id', $wh->id)->assertJsonPath('stock.'.$p->id, 100);
 
         $this->post(route('erp.transfers.store'), ['from_location_id' => $wh->id, 'to_location_id' => $dl->id, 'lines' => [$p->id => 150]])
-            ->assertSessionHasErrors(['lines' => 'Not enough stock at Main Warehouse for Acne Cure Drop (sending 150, only 100 available). Lower these quantities, or receive more stock first.']);
+            ->assertSessionHasErrors(['lines' => 'Not enough stock at SL Pharma Warehouse for Acne Cure Drop (sending 150, only 100 available). Lower these quantities, or receive more stock first.']);
         $this->assertSame(0, Transfer::count());
 
         $this->post(route('erp.transfers.store'), ['from_location_id' => $wh->id, 'to_location_id' => $dl->id, 'lines' => [$p->id => 100]])
@@ -81,12 +81,12 @@ class TransferFormAndWarehouseTest extends TestCase
         $html = $this->get(route('erp.transfers'))->assertOk()->getContent();
         preg_match('/<select id="nt-from".*?<\/select>/s', $html, $m);
         $this->assertStringContainsString('value="'.$main->id.'"', $m[0]);
-        $this->assertStringContainsString('Main Warehouse', $m[0]);
+        $this->assertStringContainsString('SL Pharma Warehouse', $m[0]);
         $this->assertStringNotContainsString('Pune Depot', $m[0]);
         $this->assertSame(1, substr_count($m[0], '<option'));
 
         $this->post(route('erp.transfers.store'), ['from_location_id' => $other->id, 'to_location_id' => $dl->id, 'lines' => [$p->id => 5]])
-            ->assertSessionHasErrors(['from_location_id' => 'Transfers can only be sent from Main Warehouse.']);
+            ->assertSessionHasErrors(['from_location_id' => 'Transfers can only be sent from SL Pharma Warehouse.']);
         $this->post(route('erp.transfers.store'), ['from_location_id' => $main->id, 'to_location_id' => $main->id, 'lines' => [$p->id => 5]])
             ->assertSessionHasErrors('to_location_id');
         $this->assertSame(0, Transfer::count());
