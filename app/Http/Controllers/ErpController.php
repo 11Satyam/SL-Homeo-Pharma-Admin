@@ -579,7 +579,7 @@ class ErpController extends Controller
     {
         $status = $r->validate(['status' => 'nullable|in:draft,approved,in_transit,partially_received,received'])['status'] ?? null;
         $main = Location::mainWarehouse();
-        // Transfers always leave from Main Warehouse, so it is never offered as a destination.
+        // Transfers always leave from SL Pharma Warehouse, so it is never offered as a destination.
         $locations = $this->transferLocations()->reject(fn ($l) => $l->id === $main?->id)->values();
 
         return view('erp.transfers', [
@@ -633,7 +633,7 @@ class ErpController extends Controller
             'discounts.*.numeric' => 'Discount must be a number.', 'discounts.*.min' => 'Discount cannot be negative.', 'discounts.*.max' => 'Discount cannot be more than 100%.']);
         $main = Location::mainWarehouse();
         if (! $main) {
-            $this->fail('from_location_id', 'Create a warehouse first: transfers are sent from Main Warehouse.');
+            $this->fail('from_location_id', 'Create a warehouse first: transfers are sent from SL Pharma Warehouse.');
         }
         if ((int) $d['from_location_id'] !== $main->id) {
             $this->fail('from_location_id', "Transfers can only be sent from {$main->name}.");

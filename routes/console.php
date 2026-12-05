@@ -16,7 +16,7 @@ Artisan::command('erp:create-admin {email} {name=Administrator}', function (stri
         return $this->error('Passwords must match and be at least 12 characters.');
     }
     $user = User::updateOrCreate(['email' => $email], ['name' => $name, 'password' => $password, 'role' => 'admin', 'status' => 'active']);
-    Location::firstOrCreate(['type' => 'warehouse', 'distributor_id' => null], ['name' => 'Main Warehouse']);
+    Location::firstOrCreate(['type' => 'warehouse', 'distributor_id' => null], ['name' => Location::MAIN_WAREHOUSE_NAME]);
     $this->info("Admin {$user->email} ready. Log in at /login.");
 })->purpose('Create or reset a Super Admin account');
 

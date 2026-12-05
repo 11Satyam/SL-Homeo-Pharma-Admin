@@ -22,7 +22,7 @@
 <article class="panel doc" id="print">
   <header class="doc-head">
     <div>
-      <div class="d-flex align-items-center gap-2 mb-3"><span class="brand-mark" style="width:30px;height:30px;font-size:.75rem">SL</span><b>{{ $order->distributor->business_name }}</b></div>
+      <div class="d-flex align-items-center gap-2 mb-3"><img src="{{ asset('img/slpharma-logo.png') }}" alt="SL Pharma logo" style="width:56px;height:56px;object-fit:contain;border-radius:6px"><b>{{ $order->distributor->business_name }}</b></div>
       <div class="text-muted small">{{ $order->distributor->address }}</div>
       <div class="text-muted small">{{ $order->distributor->phone }} {{ $order->distributor->email }}</div>
     </div>

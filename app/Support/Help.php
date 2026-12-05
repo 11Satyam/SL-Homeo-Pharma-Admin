@@ -27,8 +27,8 @@ final class Help
         'erp.stock' => [
             'title' => 'Warehouse & Stock',
             'what' => 'Shows how much of each product is in every warehouse and distributor. "Available" is what can still be sold: stock on hand minus stock already promised to open orders.',
-            'steps' => ['First time: create a warehouse (for example "Main Warehouse").', 'Use "Receive stock" when goods arrive from a supplier, or "Opening stock" to enter what you already have.', 'Use "Write off damaged stock" for broken or expired items. Stock is never edited directly; every change is recorded in the Stock Ledger.'],
-            'example' => 'Receive 100 strips of Paracetamol into Main Warehouse. The warehouse now shows On hand 100, Available 100.',
+            'steps' => ['First time: create a warehouse (for example "SL Pharma Warehouse").', 'Use "Receive stock" when goods arrive from a supplier, or "Opening stock" to enter what you already have.', 'Use "Write off damaged stock" for broken or expired items. Stock is never edited directly; every change is recorded in the Stock Ledger.'],
+            'example' => 'Receive 100 strips of Paracetamol into SL Pharma Warehouse. The warehouse now shows On hand 100, Available 100.',
             'next' => ['Send stock to a distributor', 'erp.transfers'],
         ],
         'erp.ledger' => [
@@ -124,7 +124,7 @@ final class Help
     /** Step-by-step first-time guides per role: [title, explanation, route]. */
     public const GUIDES = [
         'admin' => [
-            ['Create a warehouse', 'Where your stock is kept, e.g. "Main Warehouse".', 'erp.stock'],
+            ['Create a warehouse', 'Where your stock is kept, e.g. "SL Pharma Warehouse".', 'erp.stock'],
             ['Add your products', 'Name, code and selling price.', 'erp.products'],
             ['Receive opening stock', 'Enter how much of each product you have.', 'erp.stock'],
             ['Register a distributor', 'Creates their login and stock location.', 'erp.distributors'],
@@ -170,7 +170,7 @@ final class Help
 
     /** The worked example: [who, action, what happens, balances after]. */
     public const EXAMPLE = [
-        ['Admin', 'Receive 100 strips of Paracetamol into Main Warehouse', 'Stock enters the system from the supplier.', 'Warehouse 100'],
+        ['Admin', 'Receive 100 strips of Paracetamol into SL Pharma Warehouse', 'Stock enters the system from the supplier.', 'Warehouse 100'],
         ['Admin', 'Create a transfer of 20 strips to Sharma Distributors and approve it', 'Nothing moves yet; it is only a plan.', 'Warehouse 100'],
         ['Admin', 'Dispatch the transfer', 'Goods are on the truck.', 'Warehouse 80 · In transit 20'],
         ['Distributor', 'Receive the transfer: 20 good, 0 damaged', 'Stock arrives and can now be sold.', 'Warehouse 80 · Distributor 20'],

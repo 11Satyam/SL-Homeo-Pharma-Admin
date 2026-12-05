@@ -81,7 +81,7 @@ class TransferFormAndWarehouseTest extends TestCase
         $html = $this->get(route('erp.transfers'))->assertOk()->getContent();
         preg_match('/<select id="nt-from".*?<\/select>/s', $html, $m);
         $this->assertStringContainsString('value="'.$main->id.'"', $m[0]);
-        $this->assertStringContainsString('SL Pharma Warehouse', $m[0]);
+        $this->assertStringContainsString('Main Warehouse', $m[0]);
         $this->assertStringNotContainsString('Pune Depot', $m[0]);
         $this->assertSame(1, substr_count($m[0], '<option'));
 
@@ -95,7 +95,7 @@ class TransferFormAndWarehouseTest extends TestCase
     public function test_line_discount_flows_into_totals_and_invoice(): void
     {
         $this->actingAs($this->admin());
-        $wh = Location::create(['name' => 'Main Warehouse', 'type' => 'warehouse']);
+        $wh = Location::create(['name' => 'SL Pharma Warehouse', 'type' => 'warehouse']);
         $d = Distributor::create(['business_name' => 'Alpha', 'address' => '12 Market Rd']);
         $dl = Location::create(['name' => 'Alpha', 'type' => 'distributor', 'distributor_id' => $d->id]);
         $a = Product::create(['name' => 'Syrup', 'sku' => 'S1', 'selling_price' => 100, 'tax_rate' => 12]);

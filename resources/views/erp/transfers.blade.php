@@ -97,8 +97,8 @@
   <x-erp.modal id="new-transfer" title="New transfer" subtitle="Saved as a draft. An admin approves it before dispatch." :action="route('erp.transfers.store')" submit="Create draft" size="wide">
     <div class="row g-3 mb-3">
       <x-erp.field form="new-transfer" class="col-md-4" name="from_location_id" label="From" required id="nt-from">
-        {{-- Transfers always leave from Main Warehouse: the only option, fixed. --}}
-        <select id="nt-from" name="from_location_id" class="form-select" aria-readonly="true" tabindex="-1" style="pointer-events:none;background-color:var(--surface-2)">@if($main)<option value="{{ $main->id }}" selected>SL Pharma Warehouse</option>@endif</select>
+        {{-- Transfers always leave from SL Pharma Warehouse: the only option, fixed. --}}
+        <select id="nt-from" name="from_location_id" class="form-select" aria-readonly="true" tabindex="-1" style="pointer-events:none;background-color:var(--surface-2)">@if($main)<option value="{{ $main->id }}" selected>{{ $main->name }}</option>@endif</select>
       </x-erp.field>
       <x-erp.field form="new-transfer" class="col-md-4" name="to_location_id" label="To" required id="nt-to">
         <select id="nt-to" name="to_location_id" class="form-select">@foreach($locations as $l)<option value="{{ $l->id }}" @selected(old('to_location_id') || request('to') ? (old('to_location_id') ?? request('to')) == $l->id : $l->type === 'distributor')>{{ $l->name }} · {{ Fmt::label($l->type) }}{{ $l->distributor?->status === 'inactive' ? ' (inactive)' : '' }}</option>@endforeach</select>
@@ -110,7 +110,7 @@
       <label class="form-check mb-3"><input class="form-check-input" type="checkbox" name="approve_now" value="1" @checked(old('_form') === 'new-transfer' ? old('approve_now') : true)> <span class="form-check-label">Approve now (I am an admin) — skips the separate approval step</span></label>
     @endif
     @unless($main)
-      <div class="alert alert-warning mb-3" role="alert"><b>No warehouse yet.</b> Transfers are sent from Main Warehouse. <a href="{{ route('erp.stock') }}">Create a warehouse</a> first.</div>
+      <div class="alert alert-warning mb-3" role="alert"><b>No warehouse yet.</b> Transfers are sent from SL Pharma Warehouse. <a href="{{ route('erp.stock') }}">Create a warehouse</a> first.</div>
     @endunless
     <div class="d-flex justify-content-between align-items-end mb-2"><div class="form-section mb-0">Quantities &amp; discounts</div>
       <div class="search-input" style="width:220px"><x-icon name="search" size="sm"/><input class="form-control form-control-sm" placeholder="Find product…" oninput="const q=this.value.toLowerCase();this.closest('.dlg-body').querySelectorAll('.qty-item').forEach(i=>i.hidden=!i.textContent.toLowerCase().includes(q))" aria-label="Find product"></div></div>
