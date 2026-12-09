@@ -734,3 +734,19 @@ a.stat.stat-hero, .stat.stat-hero { border: 2px solid var(--bad-dot); background
   .stat.stat-hero .value { font-size: 1.7rem; }
 }
 @media print { .finance-print .table { font-size: 10px; } .finance-print tfoot td { font-weight: 700; } }
+
+/* New transfer: "Add stock" inside a product card (shown when the warehouse has none or too little). */
+.qty-item.add-able { flex-wrap: wrap; }
+.qty-item .add-stock { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; }
+.qty-item .add-stock[hidden], .qty-item .add-stock [hidden] { display: none !important; }
+.qty-item .add-stock .btn { padding: .15rem .5rem; font-size: .74rem; }
+.qty-item .add-stock .add-stock-form { display: inline-flex; align-items: center; gap: .3rem; }
+.qty-item .add-stock .add-stock-form input { width: 70px; }
+.qty-item .add-stock .add-stock-msg { flex-basis: 100%; font-size: .72rem; font-weight: 600; }
+.qty-item .add-stock .add-stock-msg:empty { display: none; }
+.qty-item .add-stock .add-stock-msg.ok { color: var(--ok); } .qty-item .add-stock .add-stock-msg.bad { color: var(--bad); }
+
+/* Doctor visits map */
+.visit-map { height: 380px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2); z-index: 0; }
+.visit-map .leaflet-popup-content { font-size: .8rem; line-height: 1.4; }
+@media print { .visit-map { display: none; } }

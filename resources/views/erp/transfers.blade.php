@@ -116,23 +116,35 @@
       <div class="search-input" style="width:220px"><x-icon name="search" size="sm"/><input class="form-control form-control-sm" placeholder="Find product…" oninput="const q=this.value.toLowerCase();this.closest('.dlg-body').querySelectorAll('.qty-item').forEach(i=>i.hidden=!i.textContent.toLowerCase().includes(q))" aria-label="Find product"></div></div>
     <div class="qty-grid">
       @foreach($products as $p)
-        <label class="qty-item"><span class="info"><b>{{ $p->name }}</b><span class="mono">{{ $p->sku }} · {{ $p->unit }}</span>
+        <label class="qty-item add-able"><span class="info"><b>{{ $p->name }}</b><span class="mono">{{ $p->sku }} · {{ $p->unit }}</span>
             <span class="rate">{{ Fmt::money($p->selling_price) }}@if((float) $p->tax_rate) · GST {{ (float) $p->tax_rate }}%@endif</span>
             <span class="avail" data-avail></span><span class="line-total" data-dest></span><span class="amt" data-amt></span></span>
           <span class="qty-inputs">
             <input name="lines[{{ $p->id }}]" type="number" min="0" step="1" inputmode="numeric" class="form-control form-control-sm" placeholder="Qty" data-product="{{ $p->id }}" data-price="{{ (float) $p->selling_price }}" data-tax="{{ (float) $p->tax_rate }}" value="{{ old('_form') === 'new-transfer' ? old('lines.'.$p->id) : '' }}" aria-label="{{ $p->name }} quantity">
             <span class="disc"><input name="discounts[{{ $p->id }}]" type="number" min="0" max="100" step="0.01" inputmode="decimal" class="form-control form-control-sm" placeholder="0" data-discount value="{{ old('_form') === 'new-transfer' ? old('discounts.'.$p->id) : '' }}" aria-label="{{ $p->name }} discount percent"><i>%</i></span>
+          </span>
+          {{-- Shown when the source has none or too little. Kept after the quantity input so clicking the card still focuses the quantity.
+               Its inputs have no name: they are never sent with the transfer itself. --}}
+          <span class="add-stock" data-add-stock hidden>
+            <button type="button" class="btn btn-sm btn-light" data-add-stock-open><x-icon name="plus" size="sm"/>Add stock</button>
+            <span class="add-stock-form" data-add-stock-form hidden>
+              <input type="number" min="1" step="1" inputmode="numeric" class="form-control form-control-sm" placeholder="Qty" data-add-stock-qty aria-label="Units of {{ $p->name }} to add to the warehouse">
+              <button type="button" class="btn btn-sm btn-primary" data-add-stock-save>Add</button>
+              <button type="button" class="btn btn-sm btn-ghost" data-add-stock-cancel aria-label="Cancel adding stock"><x-icon name="x" size="sm"/></button>
+            </span>
+            <span class="add-stock-msg" data-add-stock-msg role="status"></span>
           </span></label>
       @endforeach
     </div>
-    <script type="application/json" data-transfer-stock data-url="{{ route('erp.transfers.stock') }}">@json(['stock' => (object) $locationStock->all(), 'at' => now()->toIso8601String()])</script>
+    <script type="application/json" data-transfer-stock data-url="{{ route('erp.transfers.stock') }}" data-add-url="{{ route('erp.stock.receive') }}">@json(['stock' => (object) $locationStock->all(), 'at' => now()->toIso8601String()])</script>
     <div class="live-stock mt-2" data-stock-live><span class="dot"></span><span data-stock-at>Live stock</span></div>
     <div class="order-sum mt-3" data-transfer-sum>
       <div><span class="text-muted" data-tsum-count>0 products</span><span class="cell-sub">Discount is applied per product, before GST.</span></div>
       <div class="sum-figs"><span>Subtotal <b data-tsum-gross>₹0.00</b></span><span>Discount <b data-tsum-disc>− ₹0.00</b></span><span>GST <b data-tsum-tax>₹0.00</b></span>
         <span>Total <b class="fs-5 ms-1" data-tsum-total>₹0.00</b></span></div>
     </div>
-    <div class="alert alert-warning mt-3 mb-0" role="alert" data-stock-help hidden><b>Not enough stock at the source</b><ul class="mb-0 mt-1 ps-3" data-stock-list></ul></div>
+    <div class="alert alert-warning mt-3 mb-0" role="alert" data-stock-help hidden><b>Not enough stock at the source</b><ul class="mb-0 mt-1 ps-3" data-stock-list></ul>
+      <div class="small mt-1">Use <b>Add stock</b> on a product to receive more into {{ $main?->name ?? 'the warehouse' }} here. Your other quantities stay as they are.</div></div>
   </x-erp.modal>
 @endif
 @endsection

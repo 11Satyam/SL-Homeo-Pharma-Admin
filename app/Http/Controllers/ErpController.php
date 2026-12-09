@@ -350,6 +350,19 @@ class ErpController extends Controller
             $d['qty'], $d['type'], 'rcv-'.$d['key'], null, $d['reason'] ?? null);
         $p = Product::find($d['product_id']);
 
+        // The New transfer popup adds stock in place (fetch) and keeps the transfer the user is building.
+        if ($r->expectsJson()) {
+            $free = max(0, $this->stock->available($loc, $p->id));
+
+            return response()->json([
+                'added' => $m->wasRecentlyCreated, 'qty' => (int) $m->qty, 'product_id' => $p->id, 'location_id' => $loc->id,
+                'available' => $free, 'movement_id' => $m->id,
+                'message' => $m->wasRecentlyCreated
+                    ? "{$m->qty} {$p->unit} of {$p->name} added to {$loc->name}. Now {$free} available."
+                    : "This stock entry was already saved, so it was not added twice. {$free} available.",
+            ], $m->wasRecentlyCreated ? 201 : 200);
+        }
+
         return $this->done($m->wasRecentlyCreated
             ? "{$d['qty']} {$p->unit} of {$p->name} added to {$loc->name}. Available there now: ".$this->stock->available($loc, $p->id).'.'
             : 'This stock entry was already saved, so it was not added twice.',
@@ -907,7 +920,44 @@ class ErpController extends Controller
     {
         $this->own($invoice->distributor_id);
 
-        return view('erp.invoice', ['invoice' => $invoice->load('shop', 'allocations', 'creditNotes'), 'order' => Order::with('lines.product', 'distributor')->find($invoice->order_id)]);
+        $order = Order::with('lines.product', 'distributor')->find($invoice->order_id);
+
+        return view('erp.invoice', ['invoice' => $invoice->load('shop', 'allocations', 'creditNotes', 'revisions.user'), 'order' => $order,
+            'canCorrect' => self::canCorrectInvoice($order),
+            'products' => self::canCorrectInvoice($order) ? Product::where('active', true)->whereNotIn('id', $order->lines->pluck('product_id'))->orderBy('name')->get() : collect(),
+            'distributorStock' => self::canCorrectInvoice($order) ? ($this->freeStock($invoice->distributor_id)->get($invoice->distributor_id) ?? collect()) : collect()]);
+    }
+
+    /** Admin and the distributor that owns the sale may correct a delivered order's invoice. */
+    private static function canCorrectInvoice(?Order $order): bool
+    {
+        return $order && auth()->user()->hasRole('admin', 'distributor') && in_array($order->status, ['delivered', 'partially_delivered'], true);
+    }
+
+    /** Correct an issued invoice: quantities up/down, products added or removed. See InvoiceCorrectionService. */
+    public function correctInvoice(Request $r, Invoice $invoice, \App\Services\InvoiceCorrectionService $svc)
+    {
+        $this->own($invoice->distributor_id);
+        abort_unless(self::canCorrectInvoice(Order::find($invoice->order_id)), 403);
+        $d = $r->validate([
+            'expected_revision' => 'required|integer|min:0', 'reason' => 'required|string|max:255',
+            'qty' => 'nullable|array', 'qty.*' => 'nullable|integer|min:0|max:1000000',
+            'add' => 'nullable|array|max:50', 'add.*.product_id' => 'nullable|integer', 'add.*.qty' => 'nullable|integer|min:0|max:1000000',
+            'add.*.discount_pct' => 'nullable|numeric|min:0|max:100',
+        ], ['reason.required' => 'Write why the invoice is being corrected, for example "Shop asked for 5 more" or "2 strips were not delivered".',
+            'qty.*.integer' => 'Quantities must be whole numbers.', 'qty.*.min' => 'Quantities cannot be negative.',
+            'add.*.discount_pct.max' => 'Discount cannot be more than 100%.']);
+        $before = (string) $invoice->total;
+        $rev = $svc->correct($invoice, $d['qty'] ?? [], $d['add'] ?? [], trim($d['reason']), (int) $d['expected_revision']);
+        $inv = $invoice->fresh();
+        $diff = bcsub((string) $inv->total, $before, 2);
+        $released = collect($rev->released ?? [])->reduce(fn ($c, $x) => bcadd($c, $x['amount'], 2), '0.00');
+        $out = (float) $inv->outstanding();
+
+        return $this->done("Invoice {$inv->number} corrected (revision {$rev->revision}). Total ".\App\Support\Fmt::money($before).' → '.\App\Support\Fmt::money($inv->total)
+            .' ('.(bccomp($diff, '0', 2) >= 0 ? '+' : '− ').\App\Support\Fmt::money(ltrim($diff, '-')).'). Stock was adjusted by the difference only. '
+            .(bccomp($released, '0', 2) > 0 ? \App\Support\Fmt::money($released).' already paid is more than the new total; it was taken off this invoice and kept as the shop’s advance. ' : '')
+            .($out > 0.004 ? 'Balance due now '.\App\Support\Fmt::money($out).'.' : 'Nothing is due on this invoice.'));
     }
 
     public function payments(Request $r)

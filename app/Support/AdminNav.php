@@ -55,6 +55,7 @@ final class AdminNav
             'Field team' => [
                 ['erp.attendance', 'Staff Attendance', 'pin', $field],
                 ['erp.expenses', 'Staff Expenses', 'receipt', $field],
+                ['erp.doctor-visits', 'Doctor Visits', 'map', $field],
             ],
             'Administration' => [
                 ['erp.distributors', 'Distributors', 'building', ['admin']],

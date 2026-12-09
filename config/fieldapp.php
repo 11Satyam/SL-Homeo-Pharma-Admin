@@ -40,6 +40,23 @@ return [
         'max_discount_percent' => (float) env('FIELDAPP_MAX_DISCOUNT_PERCENT', 100),
     ],
 
+    'visits' => [
+        // true: a doctor visit is refused without a GPS fix (location permission denied or no fix) — the app must ask
+        // the user to turn location on. false: the visit is saved without coordinates and flagged "No GPS" in the Admin Panel.
+        'require_location' => (bool) env('FIELDAPP_VISIT_REQUIRE_LOCATION', true),
+        // Refuse fixes coarser than this many metres; null = accept any accuracy (it is still stored and shown).
+        'max_accuracy_m' => env('FIELDAPP_VISIT_MAX_ACCURACY_M') !== null ? (int) env('FIELDAPP_VISIT_MAX_ACCURACY_M') : null,
+        // Whether a photo must be attached to every visit.
+        'photo_required' => (bool) env('FIELDAPP_VISIT_PHOTO_REQUIRED', false),
+        'photo_disk' => 'local',
+        'photo_max_kb' => 5120,
+        // A second visit to the same doctor by the same person within this many minutes is treated as a double submit (409).
+        'duplicate_window_minutes' => (int) env('FIELDAPP_VISIT_DUPLICATE_MINUTES', 10),
+        // How far back a device-reported visit time may be (visits saved offline and sent later).
+        'max_backdate_hours' => 48,
+        'purposes' => ['Product detailing', 'Sample delivery', 'Order follow-up', 'Payment follow-up', 'Relationship visit', 'Other'],
+    ],
+
     'expenses' => [
         // Categories are managed by the admin under Staff Expenses (expense_categories table). This caps every claim.
         'max_amount' => 100000,

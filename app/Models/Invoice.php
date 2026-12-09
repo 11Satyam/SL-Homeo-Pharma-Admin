@@ -8,8 +8,10 @@ class Invoice extends Model
 {
     protected $guarded = ['id'];
 
-    protected $casts = ['issue_date' => 'date', 'due_date' => 'date'];
+    protected $casts = ['issue_date' => 'date', 'due_date' => 'date', 'revised_at' => 'datetime'];
     public function shop() { return $this->belongsTo(Shop::class); }
+    public function order() { return $this->belongsTo(Order::class); }
+    public function revisions() { return $this->hasMany(InvoiceRevision::class)->orderByDesc('revision'); }
     public function allocations() { return $this->hasMany(PaymentAllocation::class); }
     public function creditNotes() { return $this->hasMany(CreditNote::class); }
 

@@ -18,6 +18,7 @@ Route::get('/video', [HomeController::class, 'video']);
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DistributorFinanceController as F;
 use App\Http\Controllers\DistributorStockController as DS;
+use App\Http\Controllers\DoctorVisitController as DV;
 use App\Http\Controllers\ErpController as E;
 
 Route::middleware('guest')->group(function () {
@@ -53,6 +54,8 @@ Route::prefix('erp')->name('erp.')->middleware(['auth', 'role'])->group(function
         Route::post('/orders/{order}/{action}', [E::class, 'orderAction'])->name('orders.action');
         Route::post('/payments', [E::class, 'savePayment'])->name('payments.store');
     });
+    // Invoice correction: admin and the distributor (owner) only; staff cannot change an issued bill.
+    Route::middleware('role:distributor')->post('/invoices/{invoice}/correct', [E::class, 'correctInvoice'])->whereNumber('invoice')->name('invoices.correct');
     Route::middleware('role:distributor,accounts_manager')->group(function () {
         Route::post('/payments/{payment}/verify', [E::class, 'verifyPayment'])->name('payments.verify');
         Route::post('/expenses/{expense}/review', [E::class, 'reviewExpense'])->name('expenses.review');
@@ -62,6 +65,9 @@ Route::prefix('erp')->name('erp.')->middleware(['auth', 'role'])->group(function
         Route::get('/attendance', [E::class, 'attendance'])->name('attendance');
         Route::get('/expenses', [E::class, 'expenses'])->name('expenses');
         Route::get('/expenses/{expense}/receipt', [E::class, 'expenseReceipt'])->name('expenses.receipt');
+        Route::get('/doctor-visits', [DV::class, 'index'])->name('doctor-visits');
+        Route::get('/doctor-visits/{visit}', [DV::class, 'show'])->whereNumber('visit')->name('doctor-visits.show');
+        Route::get('/doctor-visits/{visit}/photo', [DV::class, 'photo'])->whereNumber('visit')->name('doctor-visits.photo');
     });
     Route::middleware('role:distributor')->group(function () {
         Route::post('/shops', [E::class, 'saveShop'])->name('shops.store');

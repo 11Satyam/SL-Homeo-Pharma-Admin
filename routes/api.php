@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\App\CartController;
 use App\Http\Controllers\Api\App\CatalogController;
 use App\Http\Controllers\Api\App\CollectionController;
 use App\Http\Controllers\Api\App\DashboardController;
+use App\Http\Controllers\Api\App\DoctorVisitController;
 use App\Http\Controllers\Api\App\ExpenseController;
 use App\Http\Controllers\Api\App\OrderController;
 use Illuminate\Support\Facades\Route;
@@ -39,6 +40,12 @@ Route::prefix('app')->group(function () {
 
         Route::get('/expenses', [ExpenseController::class, 'index']);
 
+        // Doctor visits (GPS-tagged). Staff see their own distributor's doctors and their own visits.
+        Route::get('/doctors', [DoctorVisitController::class, 'doctors']);
+        Route::get('/doctor-visits/options', [DoctorVisitController::class, 'options']);
+        Route::get('/doctor-visits', [DoctorVisitController::class, 'index']);
+        Route::get('/doctor-visits/{visit}', [DoctorVisitController::class, 'show'])->whereNumber('visit');
+
         // Cart (one per shop). Item edits are frequent taps, so they use the normal limit; checkout is a write.
         Route::get('/carts', [CartController::class, 'index']);
         Route::get('/cart', [CartController::class, 'show']);
@@ -55,6 +62,8 @@ Route::prefix('app')->group(function () {
             Route::post('/attendance/check-out', [AttendanceController::class, 'checkOut']);
             Route::post('/collections', [CollectionController::class, 'store']);
             Route::post('/expenses', [ExpenseController::class, 'store']);
+            Route::post('/doctors', [DoctorVisitController::class, 'storeDoctor']);
+            Route::post('/doctor-visits', [DoctorVisitController::class, 'store']);
         });
     });
 });

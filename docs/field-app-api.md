@@ -1,6 +1,6 @@
 # Field Staff App API (`/api/app`)
 
-Backend for the field staff / market boy app. It covers the Splash, Login, Dashboard, New Order, Product List, Attendance and Collection/Expense screens. Every call reads and writes the same tables as the Admin Panel (`orders`, `payments`, `stock_balances`, `attendances`, `expenses`). The app keeps no separate stock or money balances.
+Backend for the field staff / market boy app. It covers the Splash, Login, Dashboard, New Order, Product List, Attendance, Collection/Expense and Doctor Visit screens. Every call reads and writes the same tables as the Admin Panel (`orders`, `payments`, `stock_balances`, `attendances`, `expenses`). The app keeps no separate stock or money balances.
 
 The examples below are real responses captured from the test suite. Pagination link arrays are trimmed, and timestamps are shown as they appear with `FIELDAPP_TIMEZONE=Asia/Kolkata`.
 
@@ -9,13 +9,13 @@ The examples below are real responses captured from the test suite. Pagination l
 | Topic | Rule |
 |---|---|
 | Auth | `Authorization: Bearer <token>` on every call except login and forgot-password. |
-| Format | JSON requests and responses. `POST /expenses` also accepts `multipart/form-data` (for the receipt file). |
+| Format | JSON requests and responses. `POST /expenses` and `POST /doctor-visits` also accept `multipart/form-data` (for the receipt or visit photo). |
 | Success body | `{ "data": ... }`. Paginated lists also return `links` and `meta` (`current_page`, `last_page`, `per_page`, `total`). |
 | Error body | `{ "message": "...", "code"?: "...", "errors"?: { field: [msg] } }` |
 | Money | 2-decimal strings, e.g. `"280.00"`. Never send totals, prices, discounts or stock: the server ignores them. |
 | Times | ISO-8601 in the business timezone (`config.timezone` from `/session`). The server clock is authoritative. |
 | Pagination | `?page=N&per_page=M`, where `per_page` is at most 100. |
-| Retries | `POST /orders`, `/collections` and `/expenses` **require** an `Idempotency-Key` header (8–64 chars, `[A-Za-z0-9_-]`; a UUID works). Generate one key per user action and reuse it on network retries. A replay returns the original record with HTTP 200 and `Idempotent-Replayed: true`; a first write returns 201. |
+| Retries | `POST /orders`, `/collections`, `/expenses` and `/doctor-visits` **require** an `Idempotency-Key` header (8–64 chars, `[A-Za-z0-9_-]`; a UUID works). Generate one key per user action and reuse it on network retries. A replay returns the original record with HTTP 200 and `Idempotent-Replayed: true`; a first write returns 201. |
 
 ### Status codes
 
@@ -25,7 +25,7 @@ The examples below are real responses captured from the test suite. Pagination l
 | 401 | `unauthenticated`, `invalid_credentials`, `invalid_token` | Go to Login |
 | 403 | `account_inactive`, `role_not_permitted` | Show message, go to Login (tokens have been revoked) |
 | 404 | `not_found`: missing, or belongs to another distributor/staff member | |
-| 409 | `attendance_conflict` (body `data` = current attendance state), `duplicate_shop` (body `data` = the existing shop) | Resync UI / select the existing shop |
+| 409 | `attendance_conflict` (body `data` = current attendance state), `duplicate_shop` / `duplicate_doctor` (body `data` = the existing record), `duplicate_visit` (body `data` = the earlier visit) | Resync UI / select the existing record |
 | 422 | Validation (`errors`) or business rule (`message`, e.g. insufficient stock) | Show message |
 | 429 | Rate limited (`Retry-After` header) | Back off |
 
@@ -383,6 +383,78 @@ Your own expenses.
 
 ---
 
+## 8. Doctor Visits (GPS)
+
+A representative records each doctor visit with the phone's GPS fix. Visits appear in the Admin Panel under **Field team → Doctor Visits** (list, by doctor, by representative, date filters, map). A visit cannot be edited or deleted from the app.
+
+### `GET /doctor-visits/options`
+The rules the server enforces. Read them at app start and follow them before you submit.
+```json
+{ "data": { "purposes": ["Product detailing", "Sample delivery", "Order follow-up", "Payment follow-up", "Relationship visit", "Other"],
+  "require_location": true, "max_accuracy_m": null, "photo_required": false, "photo_max_kb": 5120,
+  "duplicate_window_minutes": 10, "max_backdate_hours": 48 } }
+```
+
+### `GET /doctors?search=&area=&per_page=`
+Your distributor's active doctors. `last_visited_at` is your own last visit to that doctor, or `null`.
+```json
+{ "data": [ { "id": 1, "name": "Mehta", "phone": "9876543210", "specialization": "Homoeopath", "clinic": null,
+  "area": "Hazratganj", "address": null, "last_visited_at": "2026-12-09T11:05:00+05:30" } ], "links": {}, "meta": {} }
+```
+
+### `POST /doctors` → 201
+`{ "name", "phone"?, "specialization"?, "clinic"?, "area"?, "address"? }`. `phone` must be a valid Indian mobile; it is stored as 10 digits. A leading "Dr." is removed from the name.
+A doctor that already exists (same phone, or the same name in the same area) returns **409** `{"code":"duplicate_doctor","data":{...existing doctor}}`. Use that doctor.
+
+### `POST /doctor-visits` (requires `Idempotency-Key`) → 201
+JSON, or `multipart/form-data` when you attach a photo.
+
+| Field | Required | Notes |
+|---|---|---|
+| `doctor_id` | one of `doctor_id` / `doctor_name` | A doctor from `GET /doctors` |
+| `doctor_name`, `doctor_phone`, `doctor_area`, `doctor_specialization`, `doctor_clinic` | | A doctor who is not in the list yet. If they already exist (same phone, or same name and area), the existing doctor is used. |
+| `purpose` | yes | One of `options.purposes` |
+| `remarks` | when `purpose` is `Other` | Up to 1000 characters |
+| `latitude`, `longitude` | yes, unless `require_location` is false | Both together. `0,0` counts as no fix. |
+| `accuracy_m` | recommended | The accuracy the phone reports, in metres |
+| `location_status` | when you have no fix | `denied` (permission refused) or `unavailable` (no fix) |
+| `address` | | A place name, if the phone has one. Otherwise the server looks one up from the coordinates. |
+| `visited_at` | | ISO-8601 time the visit happened. Send it when the visit was saved offline. It can be at most `max_backdate_hours` old and at most 5 minutes in the future. Without it, the server time is used. |
+| `photo` | when `photo_required` | jpg, jpeg, png or webp, up to `photo_max_kb` |
+
+```json
+{ "doctor_id": 1, "purpose": "Product detailing", "remarks": "Left samples of Arnica 30",
+  "latitude": 26.8467, "longitude": 80.9462, "accuracy_m": 12.5 }
+```
+```json
+{ "data": { "id": 7, "doctor": { "id": 1, "name": "Mehta", "phone": "9876543210" }, "staff": { "id": 12, "name": "Ravi Kumar" },
+  "purpose": "Product detailing", "remarks": "Left samples of Arnica 30",
+  "visited_at": "2026-12-09T11:05:02+05:30", "client_visited_at": null, "recorded_at": "2026-12-09T11:05:02+05:30",
+  "location": { "status": "captured", "latitude": 26.8467, "longitude": 80.9462, "accuracy_m": 12.5, "source": "device_reported", "address": null },
+  "has_photo": false } }
+```
+
+Responses:
+* **201**: saved. **200** + `Idempotent-Replayed: true` is a retry with the same key; it returns the original visit.
+* **409** `duplicate_visit`: you already recorded a visit to this doctor in the last `duplicate_window_minutes` minutes (double tap, or two keys for one visit). `data` is the earlier visit. Nothing new was saved.
+* **422** `location_required`: there was no GPS fix and `require_location` is true. The `message` tells the user what to do. It depends on whether you sent `location_status: "denied"`. Show it, and keep the form so the user can submit again.
+* **422** `location_inaccurate`: `accuracy_m` is coarser than `max_accuracy_m` (only when that limit is set). Wait for a better fix.
+* **422** with `errors`: validation (doctor, purpose, time, photo).
+
+What the app must do about location:
+1. Explain why you need location, then ask for permission the first time the user records a visit.
+2. Ask for a **fresh, high-accuracy** fix when the user taps Submit. Don't use a cached position. Wait about 10 seconds for accuracy to improve, then send the best fix and its `accuracy_m`.
+3. If permission is denied or no fix arrives, send `location_status` (`denied` or `unavailable`) without coordinates. With the default rule (`require_location: true`) the server refuses the visit. Show its message, and offer a button to open the location settings.
+4. Generate **one** `Idempotency-Key` when the user taps Submit. Reuse it for every retry of that visit, including retries after the app restarts.
+
+### `GET /doctor-visits?from=YYYY-MM-DD&to=YYYY-MM-DD&doctor_id=&per_page=`
+Your own visits, newest first. `from` and `to` are business dates in IST.
+
+### `GET /doctor-visits/{id}`
+One of your own visits. Another person's visit returns 404.
+
+---
+
 ## Server configuration (`config/fieldapp.php`, `.env`)
 
 | Env | Default | Effect |
@@ -393,5 +465,9 @@ Your own expenses.
 | `FIELDAPP_MAX_ACCURACY_M` | unset | In enforce mode, reject GPS fixes coarser than this many metres |
 | `FIELDAPP_REQUIRE_CHECK_IN` | `false` | Orders and collections require an open check-in |
 | `FIELDAPP_EXPENSE_AUTO_APPROVE_UPTO` | unset | Auto-approve expenses at or below this amount |
+| `FIELDAPP_VISIT_REQUIRE_LOCATION` | `true` | Doctor visits need a GPS fix. Set to `false` to save visits without one; they are flagged "No GPS". |
+| `FIELDAPP_VISIT_MAX_ACCURACY_M` | unset | Reject doctor-visit fixes coarser than this many metres |
+| `FIELDAPP_VISIT_PHOTO_REQUIRED` | `false` | Every doctor visit needs a photo |
+| `FIELDAPP_VISIT_DUPLICATE_MINUTES` | `10` | A second visit to the same doctor within this time is refused as a duplicate (409). `0` turns the check off. |
 
-Expense categories, amount limits and the backdating window are set in `config/fieldapp.php`.
+Expense categories, amount limits, backdating windows and doctor-visit purposes are set in `config/fieldapp.php`.

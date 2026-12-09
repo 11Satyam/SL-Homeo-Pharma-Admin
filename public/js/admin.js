@@ -264,6 +264,12 @@
         tag.className = 'avail ' + (a <= 0 ? 'bad' : isShort ? 'warn' : 'ok');
         dest.textContent = to.value && to.value !== from.value ? name(to) + ' has ' + (dst[p] || 0) + (q > 0 && !isShort ? ' → ' + ((dst[p] || 0) + q) : '') : '';
         item.classList.toggle('picked', q > 0); item.classList.toggle('short', isShort); item.classList.toggle('none', a <= 0);
+        var add = $('[data-add-stock]', item);
+        if (add && addUrl) {
+          // Offer "Add stock" where the source has none, or less than the quantity being sent; prefill the shortfall.
+          var need = a <= 0 || isShort; add.hidden = !need && !add.__busy && !$('[data-add-stock-msg]', item).textContent;
+          var aq = $('[data-add-stock-qty]', item); if (aq && !aq.__touched) aq.value = isShort ? q - a : '';
+        }
         i.max = a;
         i.setCustomValidity(isShort ? (a > 0 ? 'Only ' + a + ' available at ' + name(from) + '.' : 'None available at ' + name(from) + '.') : '');
         if (isShort) short.push($('b', item).textContent + ': sending ' + q + ', ' + (a > 0 ? 'only ' + a : 'none') + ' available');
@@ -308,6 +314,59 @@
       return busy;
     };
     var both = function () { return load(from).then(function () { return load(to); }); };
+
+    /* Add stock from inside the popup: receive units into the source warehouse (POST /erp/stock/receive as JSON),
+       then refresh availability in place. Nothing else in the form changes, and the transfer stays open.
+       One key per add: kept on a network failure so a retry cannot add twice, renewed once the server answers. */
+    var addUrl = el.getAttribute('data-add-url'), token = $('input[name="_token"]', form);
+    var newKey = function () { return 'tp' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); };
+    $$('[data-add-stock]', form).forEach(function (box) {
+      var item = box.closest('.qty-item'), p = $('input[data-product]', item).dataset.product;
+      var openBtn = $('[data-add-stock-open]', box), fm = $('[data-add-stock-form]', box), qIn = $('[data-add-stock-qty]', box);
+      var save = $('[data-add-stock-save]', box), cancel = $('[data-add-stock-cancel]', box), msg = $('[data-add-stock-msg]', box), key = newKey();
+      var say = function (t, bad) { msg.textContent = t; msg.className = 'add-stock-msg ' + (bad ? 'bad' : 'ok'); };
+      var show = function (on) { fm.hidden = !on; openBtn.hidden = on; if (on) { say(''); setTimeout(function () { qIn.focus(); qIn.select(); }, 0); } };
+      openBtn.addEventListener('click', function (e) { e.preventDefault(); show(true); });
+      cancel.addEventListener('click', function (e) { e.preventDefault(); show(false); qIn.__touched = false; update(); });
+      // Typing here must not change the transfer totals, and Enter must not submit the transfer.
+      qIn.addEventListener('input', function (e) { e.stopPropagation(); qIn.__touched = true; });
+      qIn.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); save.click(); } if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cancel.click(); } });
+      save.addEventListener('click', function (e) {
+        e.preventDefault();
+        var n = parseInt(qIn.value, 10);
+        if (!(n >= 1)) { say('Enter how many units to add (at least 1).', true); qIn.focus(); return; }
+        if (box.__busy || !from.value) return;
+        box.__busy = true; save.disabled = true; say('Adding…');
+        var fd = new FormData();
+        fd.append('_token', token ? token.value : ''); fd.append('location_id', from.value); fd.append('product_id', p);
+        fd.append('qty', n); fd.append('type', 'receipt'); fd.append('reason', 'Added from the New transfer form'); fd.append('key', key);
+        fetch(addUrl, { method: 'POST', body: fd, credentials: 'same-origin', headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' } })
+          .then(function (r) { return r.json().catch(function () { return {}; }).then(function (b) { return { ok: r.ok, status: r.status, b: b }; }); })
+          .then(function (res) {
+            key = newKey(); // the server answered: this key is used up (or was rejected), so the next add gets its own
+            if (!res.ok) {
+              var errs = res.b.errors ? Object.keys(res.b.errors).map(function (k) { return res.b.errors[k][0]; }).join(' ') : '';
+              say((errs || res.b.message || 'Could not add stock (error ' + res.status + ').') + ' Your transfer is unchanged.', true);
+              return;
+            }
+            data.stock[from.value] = data.stock[from.value] || {};
+            data.stock[from.value][p] = res.b.available;
+            qIn.value = ''; qIn.__touched = false; fm.hidden = true; openBtn.hidden = false;
+            say(res.b.message);
+            item.classList.remove('changed'); void item.offsetWidth; item.classList.add('changed');
+            update(); load(from);
+          })
+          .catch(function () { say('Network problem: stock was not confirmed. Check your connection and press Add again (it will not be added twice).', true); })
+          .then(function () { box.__busy = false; save.disabled = false; update(); });
+      });
+    });
+
+    // Re-check the source's stock right before the transfer is sent; figures may be up to 15 s old.
+    form.addEventListener('submit', function (e) {
+      if (form.__stockChecked || !from.value || Date.now() - fetchedAt < 3000) { form.__stockChecked = false; return; }
+      e.preventDefault();
+      load(from).then(function () { update(); if (submit && submit.disabled) { var s = $('.qty-item.short', form); if (s) s.scrollIntoView({ block: 'nearest' }); return; } form.__stockChecked = true; submitWith(form, e.submitter); });
+    });
     form.addEventListener('input', update);
     from.addEventListener('change', function () { fetchedAt = 0; update(); load(from); });
     to.addEventListener('change', function () { update(); load(to); });
