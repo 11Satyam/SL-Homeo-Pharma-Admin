@@ -9,28 +9,56 @@ return new class extends Migration
     public function up(): void
     {
         // Optional office geofence per distributor for attendance.
-        Schema::table('distributors', function (Blueprint $t) {
-            $t->decimal('latitude', 10, 7)->nullable();
-            $t->decimal('longitude', 10, 7)->nullable();
-            $t->unsignedInteger('geofence_radius_m')->nullable();
+        // Every step is skipped when it already exists: some databases received this schema without a migration record.
+        $missing = fn (string $table, string $col) => ! Schema::hasColumn($table, $col);
+
+        Schema::table('distributors', function (Blueprint $t) use ($missing) {
+            if ($missing('distributors', 'latitude')) {
+                $t->decimal('latitude', 10, 7)->nullable();
+            }
+            if ($missing('distributors', 'longitude')) {
+                $t->decimal('longitude', 10, 7)->nullable();
+            }
+            if ($missing('distributors', 'geofence_radius_m')) {
+                $t->unsignedInteger('geofence_radius_m')->nullable();
+            }
         });
 
         // Idempotency keys are per creating user so a retried POST returns the original record.
-        Schema::table('orders', function (Blueprint $t) {
-            $t->string('remarks', 500)->nullable();
-            $t->string('idempotency_key', 64)->nullable();
-            $t->unique(['created_by', 'idempotency_key']);
+        Schema::table('orders', function (Blueprint $t) use ($missing) {
+            if ($missing('orders', 'remarks')) {
+                $t->string('remarks', 500)->nullable();
+            }
+            if ($missing('orders', 'idempotency_key')) {
+                $t->string('idempotency_key', 64)->nullable();
+            }
+            if (! Schema::hasIndex('orders', ['created_by', 'idempotency_key'], 'unique')) {
+                $t->unique(['created_by', 'idempotency_key']);
+            }
         });
 
-        Schema::table('payments', function (Blueprint $t) {
-            $t->string('receipt_number')->nullable()->unique();
-            $t->string('remarks', 500)->nullable();
-            $t->timestamp('collected_at')->nullable();
-            $t->string('idempotency_key', 64)->nullable();
-            $t->unique(['collected_by', 'idempotency_key']);
+        Schema::table('payments', function (Blueprint $t) use ($missing) {
+            if ($missing('payments', 'receipt_number')) {
+                $t->string('receipt_number')->nullable();
+            }
+            if (! Schema::hasIndex('payments', ['receipt_number'], 'unique')) {
+                $t->unique('receipt_number');
+            }
+            if ($missing('payments', 'remarks')) {
+                $t->string('remarks', 500)->nullable();
+            }
+            if ($missing('payments', 'collected_at')) {
+                $t->timestamp('collected_at')->nullable();
+            }
+            if ($missing('payments', 'idempotency_key')) {
+                $t->string('idempotency_key', 64)->nullable();
+            }
+            if (! Schema::hasIndex('payments', ['collected_by', 'idempotency_key'], 'unique')) {
+                $t->unique(['collected_by', 'idempotency_key']);
+            }
         });
 
-        Schema::create('attendances', function (Blueprint $t) {
+        if (! Schema::hasTable('attendances')) Schema::create('attendances', function (Blueprint $t) {
             $t->id();
             $t->foreignId('user_id')->constrained();
             $t->foreignId('distributor_id')->constrained();
@@ -51,7 +79,7 @@ return new class extends Migration
             $t->index(['distributor_id', 'date']);
         });
 
-        Schema::create('expenses', function (Blueprint $t) {
+        if (! Schema::hasTable('expenses')) Schema::create('expenses', function (Blueprint $t) {
             $t->id();
             $t->foreignId('user_id')->constrained();
             $t->foreignId('distributor_id')->constrained();

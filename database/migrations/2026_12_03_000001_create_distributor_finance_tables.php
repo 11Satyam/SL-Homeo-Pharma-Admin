@@ -17,14 +17,22 @@ return new class extends Migration
 {
     public function up(): void
     {
+        // Every step is skipped when it already exists: some databases received this schema without a migration record.
         Schema::table('distributors', function (Blueprint $t) {
-            $t->string('code', 20)->nullable()->unique();
-            $t->unsignedSmallInteger('payment_terms_days')->default(30);
+            if (! Schema::hasColumn('distributors', 'code')) {
+                $t->string('code', 20)->nullable();
+            }
+            if (! Schema::hasIndex('distributors', ['code'], 'unique')) {
+                $t->unique('code');
+            }
+            if (! Schema::hasColumn('distributors', 'payment_terms_days')) {
+                $t->unsignedSmallInteger('payment_terms_days')->default(30);
+            }
         });
         DB::table('distributors')->whereNull('code')->orderBy('id')->get(['id'])
             ->each(fn ($d) => DB::table('distributors')->where('id', $d->id)->update(['code' => 'SLD-'.str_pad((string) $d->id, 4, '0', STR_PAD_LEFT)]));
 
-        Schema::create('distributor_invoices', function (Blueprint $t) {
+        if (! Schema::hasTable('distributor_invoices')) Schema::create('distributor_invoices', function (Blueprint $t) {
             $t->id();
             $t->string('number')->unique();
             $t->foreignId('distributor_id')->constrained();
@@ -47,7 +55,7 @@ return new class extends Migration
         });
 
         // Snapshot of what was billed, so the invoice never changes if the transfer or product master does.
-        Schema::create('distributor_invoice_items', function (Blueprint $t) {
+        if (! Schema::hasTable('distributor_invoice_items')) Schema::create('distributor_invoice_items', function (Blueprint $t) {
             $t->id();
             $t->foreignId('invoice_id')->constrained('distributor_invoices')->cascadeOnDelete();
             $t->foreignId('transfer_line_id')->nullable()->constrained('transfer_lines');
@@ -66,7 +74,7 @@ return new class extends Migration
             $t->decimal('total', 14, 2);
         });
 
-        Schema::create('distributor_payments', function (Blueprint $t) {
+        if (! Schema::hasTable('distributor_payments')) Schema::create('distributor_payments', function (Blueprint $t) {
             $t->id();
             $t->string('receipt_number')->nullable()->unique();
             $t->foreignId('distributor_id')->constrained();
@@ -89,7 +97,7 @@ return new class extends Migration
             $t->index(['distributor_id', 'status', 'payment_date']);
         });
 
-        Schema::create('distributor_payment_allocations', function (Blueprint $t) {
+        if (! Schema::hasTable('distributor_payment_allocations')) Schema::create('distributor_payment_allocations', function (Blueprint $t) {
             $t->id();
             $t->foreignId('payment_id')->constrained('distributor_payments');
             $t->foreignId('invoice_id')->constrained('distributor_invoices');
@@ -103,7 +111,7 @@ return new class extends Migration
             $t->index(['payment_id', 'reversed_at']);
         });
 
-        Schema::create('distributor_payment_reminders', function (Blueprint $t) {
+        if (! Schema::hasTable('distributor_payment_reminders')) Schema::create('distributor_payment_reminders', function (Blueprint $t) {
             $t->id();
             $t->foreignId('distributor_id')->constrained();
             $t->foreignId('invoice_id')->nullable()->constrained('distributor_invoices');
