@@ -102,9 +102,17 @@
         <select id="nt-from" name="from_location_id" class="form-select" aria-readonly="true" tabindex="-1" style="pointer-events:none;background-color:var(--surface-2)">@if($main)<option value="{{ $main->id }}" selected>{{ $main->name }}</option>@endif</select>
       </x-erp.field>
       <x-erp.field form="new-transfer" class="col-md-4" name="to_location_id" label="To" required id="nt-to">
-        <select id="nt-to" name="to_location_id" class="form-select">@foreach($locations as $l)<option value="{{ $l->id }}" @selected(old('to_location_id') || request('to') ? (old('to_location_id') ?? request('to')) == $l->id : $l->type === 'distributor')>{{ $l->name }} · {{ Fmt::label($l->type) }}{{ $l->distributor?->status === 'inactive' ? ' (inactive)' : '' }}</option>@endforeach</select>
+        <select id="nt-to" name="to_location_id" class="form-select">@foreach($locations as $l)<option value="{{ $l->id }}" data-gstin="{{ $l->distributor?->gstin }}" @selected(old('to_location_id') || request('to') ? (old('to_location_id') ?? request('to')) == $l->id : $l->type === 'distributor')>{{ $l->name }} · {{ Fmt::label($l->type) }}{{ $l->distributor?->status === 'inactive' ? ' (inactive)' : '' }}</option>@endforeach</select>
       </x-erp.field>
       <x-erp.field form="new-transfer" class="col-md-4" name="remarks" label="Remarks / vehicle no." maxlength="255" placeholder="MH-04-AB-1234"/>
+      <x-erp.field form="new-transfer" class="col-md-4" name="gst_rate" label="GST % on this invoice" id="nt-gst">
+        <select id="nt-gst" name="gst_rate" class="form-select" data-gst-rate>
+          <option value="">As per each product</option>
+          @foreach(config('finance.gst_rates') as $g)<option value="{{ $g }}" @selected(old('_form') === 'new-transfer' && (string) old('gst_rate') === (string) $g)>{{ $g }}% on all products</option>@endforeach
+        </select>
+      </x-erp.field>
+      <x-erp.field form="new-transfer" class="col-md-8" name="gstin" label="Distributor GSTIN on this invoice" id="nt-gstin" maxlength="15" style="text-transform:uppercase"
+        :value="old('_form') === 'new-transfer' ? old('gstin') : null" placeholder="Filled from the distributor; change it for this invoice only" help="Leave blank to use the GSTIN saved on the distributor."/>
     </div>
     @if($u->hasRole('admin'))
       <input type="hidden" name="approve_now" value="0">

@@ -16,24 +16,26 @@ class TransferService
 
     /**
      * $lines: [product_id => qty]. $discounts: [product_id => discount %, 0–100]. Rate and GST are snapshotted
-     * from the product master; the client never sets a price.
+     * from the product master; the client never sets a price. $gstRate, when given, is used for every line instead
+     * of each product's GST; $buyerGstin is the distributor GSTIN to print on this transfer's invoice.
      */
-    public function create(Location $from, Location $to, array $lines, ?string $remarks = null, array $discounts = []): Transfer
+    public function create(Location $from, Location $to, array $lines, ?string $remarks = null, array $discounts = [], ?string $gstRate = null, ?string $buyerGstin = null): Transfer
     {
         if ($from->id === $to->id) {
             throw new RuntimeException('Source and destination must differ.');
         }
 
-        return DB::transaction(function () use ($from, $to, $lines, $remarks, $discounts) {
+        return DB::transaction(function () use ($from, $to, $lines, $remarks, $discounts, $gstRate, $buyerGstin) {
             $t = Transfer::create([
                 'number' => 'TR-'.now()->format('ymd').'-'.strtoupper(substr(uniqid(), -5)),
                 'from_location_id' => $from->id, 'to_location_id' => $to->id,
                 'remarks' => $remarks, 'created_by' => auth()->id(), 'status' => 'draft',
+                'gst_rate' => $gstRate, 'buyer_gstin' => $buyerGstin,
             ]);
             $products = Product::whereIn('id', array_keys($lines))->get()->keyBy('id');
             foreach ($lines as $productId => $qty) {
                 if ((int) $qty > 0 && ($p = $products->get($productId))) {
-                    $t->lines()->create(['product_id' => $p->id, 'qty' => (int) $qty, 'unit_price' => $p->selling_price, 'tax_rate' => $p->tax_rate,
+                    $t->lines()->create(['product_id' => $p->id, 'qty' => (int) $qty, 'unit_price' => $p->selling_price, 'tax_rate' => $gstRate ?? $p->tax_rate,
                         'discount_pct' => round(min(100, max(0, (float) ($discounts[$productId] ?? 0))), 2)]);
                 }
             }

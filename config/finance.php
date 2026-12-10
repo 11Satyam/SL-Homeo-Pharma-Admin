@@ -27,6 +27,9 @@ return [
 
     // Letterhead printed on invoices and receipts.
     'company_address' => env('FINANCE_COMPANY_ADDRESS', '364, Atul Plaza, Near Post Office Chauraha, Sultanpur - 228001'),
+    // GST % that can be chosen for a whole invoice (transfer form, distributor invoice).
+    'gst_rates' => [0, 5, 12, 18, 28],
+
     'company_gstin' => env('FINANCE_COMPANY_GSTIN', '09CJQPA4966A1Z5'),
     'drug_licence_no' => env('FINANCE_DRUG_LICENCE_NO', '2022/03'),
     'company_mobile' => env('FINANCE_COMPANY_MOBILE', '9112566707'),

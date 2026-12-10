@@ -119,6 +119,7 @@ Route::prefix('erp')->name('erp.')->middleware(['auth', 'role'])->group(function
             Route::post('/payments/{payment}/reverse', [F::class, 'reversePayment'])->whereNumber('payment')->name('.payments.reverse');
             Route::post('/allocations/{allocation}/release', [F::class, 'releaseAllocation'])->whereNumber('allocation')->name('.allocations.release');
             Route::post('/invoices/{invoice}/cancel', [F::class, 'cancelInvoice'])->whereNumber('invoice')->name('.invoices.cancel');
+            Route::post('/invoices/{invoice}/gst', [F::class, 'changeGst'])->whereNumber('invoice')->name('.invoices.gst');
         });
     });
     // Admin-only: Role middleware always admits admin, and no real role is named "__admin_only".

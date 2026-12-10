@@ -11,6 +11,7 @@
 @endsection
 @section('actions')
   @if($invoice->transfer)<a href="{{ route('erp.transfers.invoice', $invoice->transfer) }}" class="btn btn-light"><x-icon name="truck" size="sm"/>Transfer</a>@endif
+  @if($canWrite && $st !== 'cancelled')<button type="button" class="btn btn-light" data-open="gst-inv"><x-icon name="edit" size="sm"/>Change GST</button>@endif
   @if($canWrite && $st !== 'cancelled' && bccomp($pending, '0', 2) > 0)<button type="button" class="btn btn-light" data-open="remind-inv"><x-icon name="send" size="sm"/>Send reminder</button>@endif
   <button type="button" class="btn btn-primary" onclick="window.print()"><x-icon name="printer" size="sm"/>Print / PDF</button>
 @endsection
@@ -92,6 +93,20 @@
     </x-erp.modal>
   @endforeach
   @if($st !== 'cancelled')
+    @php($rates = $invoice->items->pluck('tax_rate')->map(fn ($x) => (float) $x)->unique())
+    <x-erp.modal id="gst-inv" :title="'Change GST on '.$invoice->number" subtitle="Totals are recalculated and the change is written to the audit log. The new total cannot be less than what is already received." :action="route('erp.finance.invoices.gst', $invoice)" submit="Save GST">
+      <div class="row g-3">
+        <x-erp.field form="gst-inv" class="col-md-5" name="gst_rate" label="GST %" id="gi-rate">
+          <select id="gi-rate" name="gst_rate" class="form-select">
+            <option value="">Keep current ({{ $rates->count() === 1 ? $rates->first().'%' : 'as per product' }})</option>
+            @foreach(config('finance.gst_rates') as $g)<option value="{{ $g }}" @selected(old('_form') === 'gst-inv' && (string) old('gst_rate') === (string) $g)>{{ $g }}%</option>@endforeach
+          </select>
+        </x-erp.field>
+        <x-erp.field form="gst-inv" class="col-md-7" name="gstin" label="Distributor GSTIN on this invoice" maxlength="15" style="text-transform:uppercase"
+          :value="old('_form') === 'gst-inv' ? old('gstin') : ($invoice->buyer_gstin ?? $dist->gstin)" :placeholder="$dist->gstin ?: '09ABCDE1234F1Z5'"
+          help="Saved for this invoice only; the distributor record is not changed. Leave blank to use the GSTIN saved on the distributor."/>
+      </div>
+    </x-erp.modal>
     <x-erp.modal id="cancel-inv" :title="'Cancel invoice '.$invoice->number" subtitle="The invoice stops counting as outstanding. This is recorded in the ledger and the audit log and cannot be undone." :action="route('erp.finance.invoices.cancel', $invoice)" submit="Cancel invoice" submitClass="btn-danger"
       :confirm="'Cancel '.$invoice->number.' of '.Fmt::inr($invoice->total).'?'" tone="danger">
       <x-erp.field form="cancel-inv" name="reason" label="Reason" required minlength="5" maxlength="255" placeholder="Transfer dispatched to the wrong distributor"/>

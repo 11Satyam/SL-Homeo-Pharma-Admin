@@ -76,7 +76,7 @@ final class TaxInvoice
             'issue_date' => $invoice->invoice_date,
             'refs' => array_filter(['Transfer No.' => $invoice->transfer?->number, 'Due Date' => $invoice->due_date?->format('d-m-Y')]),
             'note' => $invoice->status === 'cancelled' ? 'CANCELLED' : null,
-            'buyer' => self::distributorParty($invoice->distributor),
+            'buyer' => self::distributorParty($invoice->distributor, $invoice->buyer_gstin),
             'lines' => $lines,
             'total' => (float) $invoice->total,
         ]);
@@ -99,7 +99,7 @@ final class TaxInvoice
             'issue_date' => $t->dispatched_at ?? $t->created_at,
             'refs' => ['Transfer No.' => $t->number, 'Dispatched from' => $t->from->name],
             'note' => $t->remarks ? 'Remarks: '.$t->remarks : null,
-            'buyer' => $dist ? self::distributorParty($dist) : ['name' => $t->to->name, 'contact' => null, 'address' => null, 'area' => null, 'phone' => null, 'gstin' => null, 'dl' => null],
+            'buyer' => $dist ? self::distributorParty($dist, $t->buyer_gstin) : ['name' => $t->to->name, 'contact' => null, 'address' => null, 'area' => null, 'phone' => null, 'gstin' => null, 'dl' => null],
             'lines' => $lines,
             'total' => $t->totals()['total'],
         ]);
@@ -115,11 +115,12 @@ final class TaxInvoice
         ];
     }
 
-    public static function distributorParty(Distributor $d): array
+    /** $gstin: the GSTIN chosen for one invoice; null uses the one saved on the distributor. */
+    public static function distributorParty(Distributor $d, ?string $gstin = null): array
     {
         return [
             'name' => $d->business_name, 'contact' => $d->contact_person, 'address' => $d->address, 'area' => $d->area,
-            'phone' => $d->phone, 'email' => $d->email, 'web' => null, 'gstin' => $d->gstin, 'dl' => $d->drug_licence_no,
+            'phone' => $d->phone, 'email' => $d->email, 'web' => null, 'gstin' => $gstin ?: $d->gstin, 'dl' => $d->drug_licence_no,
         ];
     }
 

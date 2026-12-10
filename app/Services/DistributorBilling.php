@@ -46,7 +46,7 @@ class DistributorBilling
                 'number' => $t->invoiceNumber(), 'distributor_id' => $dist->id, 'transfer_id' => $t->id,
                 'invoice_date' => $date, 'due_date' => $date->copy()->addDays(max(0, (int) ($dist->payment_terms_days ?? config('finance.default_payment_terms_days', 30)))),
                 'gross' => $tot['gross'], 'discount' => $tot['discount'], 'taxable' => $tot['taxable'], 'tax' => $tot['tax'], 'total' => $tot['total'],
-                'status' => 'open', 'created_by' => auth()->id(),
+                'status' => 'open', 'created_by' => auth()->id(), 'buyer_gstin' => $t->buyer_gstin,
             ]);
             foreach ($t->lines as $l) {
                 $a = $l->totals();
@@ -234,6 +234,47 @@ class DistributorBilling
             }
             $inv->update(['status' => 'cancelled', 'cancelled_at' => now(), 'cancelled_by' => auth()->id(), 'cancel_reason' => $reason]);
             AuditLog::record('finance.invoice.cancelled', $inv, ['total' => (string) $inv->total, 'reason' => $reason]);
+
+            return $inv;
+        });
+    }
+
+    /**
+     * Change the GST on an open invoice: $rate (one GST % for every item; null keeps each item's rate) and $gstin (the
+     * distributor GSTIN printed on it; null prints the one saved on the distributor). Totals are recalculated; the new
+     * total may not fall below what has already been paid against it. The transfer is kept in step.
+     */
+    public function changeGst(DistributorInvoice $invoice, ?string $rate, ?string $gstin): DistributorInvoice
+    {
+        return DB::transaction(function () use ($invoice, $rate, $gstin) {
+            $inv = DistributorInvoice::lockForUpdate()->with('items', 'transfer.lines')->findOrFail($invoice->id);
+            if ($inv->status !== 'open') {
+                throw new RuntimeException("Invoice {$inv->number} is cancelled; its GST cannot be changed.");
+            }
+            $before = ['total' => (string) $inv->total, 'tax' => (string) $inv->tax, 'gstin' => $inv->buyer_gstin];
+            $sum = ['gross' => '0', 'discount' => '0', 'taxable' => '0', 'tax' => '0', 'total' => '0'];
+            foreach ($inv->items as $item) {
+                $itemRate = $rate ?? (string) $item->tax_rate;
+                $a = \App\Models\TransferLine::amounts($item->unit_price, (int) $item->qty, $item->discount_pct, $itemRate);
+                $item->update(['tax_rate' => $itemRate] + $a);
+                foreach ($sum as $k => $v) {
+                    $sum[$k] = bcadd($v, number_format($a[$k], 2, '.', ''), 2);
+                }
+            }
+            $paid = $inv->paidAmount();
+            if (bccomp($sum['total'], $paid, 2) < 0) {
+                throw ValidationException::withMessages(['gst_rate' => 'With this GST the invoice would be ₹'.Fmt::money($sum['total']).', less than the ₹'
+                    .Fmt::money($paid).' already received. Release some of the payment first.']);
+            }
+            $inv->update($sum + ['buyer_gstin' => $gstin]);
+            if ($t = $inv->transfer) {
+                if ($rate !== null) {
+                    $t->lines->each->update(['tax_rate' => $rate]);
+                }
+                $t->update(['gst_rate' => $rate ?? $t->gst_rate, 'buyer_gstin' => $gstin]);
+            }
+            AuditLog::record('finance.invoice.gst_changed', $inv, ['before' => $before,
+                'after' => ['total' => $sum['total'], 'tax' => $sum['tax'], 'gstin' => $gstin, 'rate' => $rate]]);
 
             return $inv;
         });

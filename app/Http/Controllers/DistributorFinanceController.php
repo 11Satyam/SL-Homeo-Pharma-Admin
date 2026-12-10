@@ -287,6 +287,21 @@ class DistributorFinanceController extends Controller
         return $this->done("Invoice {$invoice->number} cancelled. It no longer counts as outstanding; stock records were not changed.");
     }
 
+    /** GST % and distributor GSTIN for one invoice. */
+    public function changeGst(Request $r, DistributorInvoice $invoice)
+    {
+        $g = strtoupper(preg_replace('/\s+/', '', (string) $r->input('gstin')));
+        $r->merge(['gstin' => $g !== '' ? $g : null]);
+        $d = $r->validate([
+            'gst_rate' => ['nullable', \Illuminate\Validation\Rule::in(config('finance.gst_rates'))],
+            'gstin' => ['nullable', 'regex:'.\App\Support\TaxInvoice::GSTIN_REGEX],
+        ], ['gst_rate.in' => 'Choose a GST rate from the list.',
+            'gstin.regex' => 'Enter a valid 15-character GSTIN, e.g. 09ABCDE1234F1Z5 (2-digit state code, PAN, entity number, Z, check character).']);
+        $inv = $this->billing->changeGst($invoice, isset($d['gst_rate']) ? (string) $d['gst_rate'] : null, $d['gstin'] ?? null);
+
+        return $this->done("GST updated on invoice {$inv->number}. New total ".\App\Support\Fmt::inr($inv->total).'.');
+    }
+
     /** Log a reminder, then (WhatsApp) open click-to-chat with the message prefilled. */
     public function remind(Request $r, Distributor $distributor)
     {

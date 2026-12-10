@@ -660,12 +660,14 @@ class ErpController extends Controller
 
     public function saveTransfer(Request $r)
     {
+        self::normaliseGstin($r);
         $active = fn () => Rule::exists('locations', 'id')->whereIn('type', ['warehouse', 'distributor'])->whereNull('archived_at');
         $d = $r->validate([
             'from_location_id' => ['required', $active()], 'to_location_id' => ['required', $active()],
             'lines' => 'required|array', 'lines.*' => 'nullable|integer|min:0', 'remarks' => 'nullable|max:255',
             'discounts' => 'nullable|array', 'discounts.*' => 'nullable|numeric|min:0|max:100',
-        ], ['lines.required' => 'Enter a quantity for at least one product.',
+            'gst_rate' => ['nullable', Rule::in(config('finance.gst_rates'))], 'gstin' => ['nullable', 'regex:'.\App\Support\TaxInvoice::GSTIN_REGEX],
+        ], self::GSTIN_MSG + ['gst_rate.in' => 'Choose a GST rate from the list.', 'lines.required' => 'Enter a quantity for at least one product.',
             'discounts.*.numeric' => 'Discount must be a number.', 'discounts.*.min' => 'Discount cannot be negative.', 'discounts.*.max' => 'Discount cannot be more than 100%.']);
         $main = Location::mainWarehouse();
         if (! $main) {
@@ -688,7 +690,8 @@ class ErpController extends Controller
         if ($short->isNotEmpty()) {
             $this->fail('lines', "Not enough stock at {$from->name} for ".$short->implode(', ').'. Lower these quantities, or receive more stock first.');
         }
-        $t = $this->transfers->create($from, Location::findOrFail($d['to_location_id']), $d['lines'], $d['remarks'] ?? null, $d['discounts'] ?? []);
+        $t = $this->transfers->create($from, Location::findOrFail($d['to_location_id']), $d['lines'], $d['remarks'] ?? null, $d['discounts'] ?? [],
+            isset($d['gst_rate']) ? (string) $d['gst_rate'] : null, $d['gstin'] ?? null);
 
         // Admins approve their own transfers anyway; "approve now" saves a second click.
         if ($r->boolean('approve_now') && $r->user()->hasRole('admin')) {
