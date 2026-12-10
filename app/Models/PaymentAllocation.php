@@ -9,4 +9,6 @@ class PaymentAllocation extends Model
     protected $guarded = ['id'];
 
     public $timestamps = false;
+
+    public function payment() { return $this->belongsTo(Payment::class); }
 }

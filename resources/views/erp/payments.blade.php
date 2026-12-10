@@ -55,7 +55,8 @@
         <td class="text-end num">{{ Fmt::money($alloc) }}@if($p->amount - $alloc > 0.004)<span class="cell-sub">{{ Fmt::money($p->amount - $alloc) }} unapplied</span>@endif</td>
         <td><x-erp.status :value="$p->status"/>@if($p->verified_at)<span class="cell-sub">{{ $p->verified_at->format('d M') }}</span>@endif</td>
         <td class="actions">@if($p->status === 'collected' && $canVerify)
-          <form method="post" action="{{ route('erp.payments.verify', $p) }}" data-confirm="Confirm {{ Fmt::money($p->amount) }} from {{ $p->shop->name }} has been received in the bank / cash book?" data-confirm-title="Verify collection" data-confirm-ok="Yes, verify">@csrf<button class="btn btn-sm btn-outline-success"><x-icon name="check" size="sm"/>Verify</button></form>
+          <div class="d-inline-flex gap-1"><form method="post" action="{{ route('erp.payments.verify', $p) }}" data-confirm="Confirm {{ Fmt::money($p->amount) }} from {{ $p->shop->name }} has been received in the bank / cash book?" data-confirm-title="Verify collection" data-confirm-ok="Yes, verify">@csrf<button class="btn btn-sm btn-outline-success"><x-icon name="check" size="sm"/>Verify</button></form>
+          @if(auth()->user()->hasRole('admin', 'distributor'))<x-erp.delete :action="route('erp.payments.delete', $p)" :confirm="'Delete this '.Fmt::money($p->amount).' collection from '.$p->shop->name.'? Invoices it was paying become due again. Use this for a wrong or duplicate entry.'" aria-label="Delete payment"/>@endif</div>
         @endif</td>
       </tr>
     @endforeach

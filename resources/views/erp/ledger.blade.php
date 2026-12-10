@@ -4,8 +4,8 @@
 @section('crumb')<span>Inventory</span>@endsection
 @section('subtitle', 'Every quantity change, append-only. Corrections are posted as equal-and-opposite reversals — entries are never edited or deleted.')
 @php($isAdmin = auth()->user()->hasRole('admin'))
-@php($types = ['opening' => 'Opening', 'receipt' => 'Receipt', 'transfer_dispatch' => 'Transfer dispatch', 'transfer_receive' => 'Transfer receipt', 'transfer_damage' => 'Transit damage', 'sale' => 'Sale (delivery)', 'return' => 'Return to stock', 'return_damaged' => 'Return (damaged)', 'damage_adjustment' => 'Write-off', 'invoice_correction' => 'Invoice correction', 'reversal' => 'Reversal'])
-@php($tone = ['opening' => 'info', 'receipt' => 'info', 'transfer_dispatch' => 'violet', 'transfer_receive' => 'violet', 'sale' => 'ok', 'return' => 'warn', 'return_damaged' => 'bad', 'transfer_damage' => 'bad', 'damage_adjustment' => 'bad', 'invoice_correction' => 'warn', 'reversal' => 'neutral'])
+@php($types = ['opening' => 'Opening', 'receipt' => 'Receipt', 'transfer_dispatch' => 'Transfer dispatch', 'transfer_receive' => 'Transfer receipt', 'transfer_damage' => 'Transit damage', 'sale' => 'Sale (delivery)', 'return' => 'Return to stock', 'return_damaged' => 'Return (damaged)', 'damage_adjustment' => 'Write-off', 'invoice_correction' => 'Invoice correction', 'invoice_deleted' => 'Invoice deleted', 'reversal' => 'Reversal'])
+@php($tone = ['opening' => 'info', 'receipt' => 'info', 'transfer_dispatch' => 'violet', 'transfer_receive' => 'violet', 'sale' => 'ok', 'return' => 'warn', 'return_damaged' => 'bad', 'transfer_damage' => 'bad', 'damage_adjustment' => 'bad', 'invoice_correction' => 'warn', 'invoice_deleted' => 'bad', 'reversal' => 'neutral'])
 @php($types += ['stock_missing' => 'Missing stock', 'stock_adjustment' => 'Stock adjustment'])
 @php($tone += ['stock_missing' => 'bad', 'stock_adjustment' => 'warn'])
 @section('actions')

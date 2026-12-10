@@ -46,6 +46,25 @@
         <a href="{{ route('erp.help') }}" class="{{ request()->routeIs('erp.help') ? 'active' : '' }}"><x-icon name="info"/><span>Help center</span></a>
       @endif
     </nav>
+    <script>
+    /* Keep the sidebar where it was across page loads, so a link low in the menu stays in view after it opens. */
+    (function () {
+      var nav = document.currentScript.previousElementSibling, key = 'erp-nav-scroll';
+      try {
+        var saved = sessionStorage.getItem(key);
+        if (saved !== null) nav.scrollTop = +saved;
+        var a = nav.querySelector('a.active');
+        if (a) {
+          var r = a.getBoundingClientRect(), n = nav.getBoundingClientRect();
+          if (r.top < n.top || r.bottom > n.bottom) nav.scrollTop += r.top - n.top - (n.height - r.height) / 2;
+        }
+        var save = function () { sessionStorage.setItem(key, String(nav.scrollTop)); };
+        nav.addEventListener('scroll', function () { clearTimeout(nav.__t); nav.__t = setTimeout(save, 100); }, { passive: true });
+        nav.addEventListener('click', save);
+        window.addEventListener('pagehide', save);
+      } catch (e) {}
+    })();
+    </script>
     <div class="side-foot">
       <span class="avatar" style="background: {{ \App\Support\Fmt::avatarColor($u->name) }}">{{ \App\Support\Fmt::initials($u->name) }}</span>
       <div class="who"><b>{{ $u->name }}</b><span>{{ \App\Support\Fmt::label($u->role) }}</span></div>
@@ -137,6 +156,7 @@
 </dialog>
 
 <script src="{{ asset('js/admin.js') }}?v={{ @filemtime(public_path('js/admin.js')) }}" defer></script>
+@stack('modals')
 @stack('scripts')
 </body>
 </html>

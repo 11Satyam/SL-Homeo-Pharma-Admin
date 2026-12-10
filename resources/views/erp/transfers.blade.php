@@ -53,6 +53,7 @@
           @elseif($receivable)
             <button type="button" class="btn btn-sm btn-primary" data-open="receive-{{ $t->id }}"><x-icon name="package-check" size="sm"/>Receive</button>
           @endif
+          @if(in_array($t->status, ['draft', 'approved'], true) && $u->hasRole('admin', 'inventory_manager'))<x-erp.delete :action="route('erp.transfers.delete', $t)" :confirm="'Delete transfer '.$t->number.'? It has not been dispatched, so no stock has moved and no invoice exists yet.'" aria-label="Delete transfer {{ $t->number }}"/>@endif
         </td>
       </tr>
       <tr class="subrow" id="tr-{{ $t->id }}" hidden><td colspan="7">

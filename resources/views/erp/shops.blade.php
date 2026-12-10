@@ -38,7 +38,7 @@
         <td>@if($s->credit_limit > 0)<div class="meter {{ $used > 100 ? 'bad' : ($used > 75 ? 'warn' : '') }}" data-tip="Credit used|{{ Fmt::money($s->outstanding, 0) }} of {{ Fmt::money($s->credit_limit, 0) }} ({{ round($used) }}%)"><span style="width: {{ min(100, $used) }}%"></span></div><span class="cell-sub">{{ round($used) }}% of {{ Fmt::moneyShort($s->credit_limit) }}</span>@else<span class="text-muted small">No limit set</span>@endif</td>
         <td data-v="{{ $s->last_order_at }}">{{ $s->last_order_at ? \Carbon\Carbon::parse($s->last_order_at)->diffForHumans() : 'Never' }}</td>
         <td><x-erp.status :value="$s->status"/></td>
-        @if($canAdd)<td class="actions"><button type="button" class="btn btn-sm btn-light" data-open="edit-shop-{{ $s->id }}"><x-icon name="edit" size="sm"/>Edit</button></td>@endif
+        @if($canAdd)<td class="actions"><div class="d-inline-flex gap-1"><button type="button" class="btn btn-sm btn-light" data-open="edit-shop-{{ $s->id }}"><x-icon name="edit" size="sm"/>Edit</button><x-erp.delete :action="route('erp.shops.delete', $s)" :confirm="'Delete shop '.$s->name.'? Only possible when nothing is due and there are no open orders. Past orders and invoices are kept.'" aria-label="Delete {{ $s->name }}"/></div></td>@endif
       </tr>
     @endforeach
     <tr class="no-results"><td colspan="9"><x-erp.empty icon="search" title="No shops match your search"/></td></tr>

@@ -7,6 +7,7 @@
 @section('actions')
   <a href="{{ route('erp.doctor-visits', ['doctor_id' => $v->doctor_id]) }}" class="btn btn-light"><x-icon name="user" size="sm"/>Doctor’s history</a>
   <a href="{{ route('erp.doctor-visits', ['user_id' => $v->user_id]) }}" class="btn btn-light"><x-icon name="users" size="sm"/>{{ $v->user->name }}’s visits</a>
+  @if(auth()->user()->hasRole('admin', 'distributor'))<x-erp.delete :action="route('erp.doctor-visits.delete', $v)" :confirm="'Delete this visit to '.$v->doctor_name.'? Its photo is deleted too.'" class="btn btn-outline-danger"/>@endif
 @endsection
 @section('content')
 <div class="row g-3">

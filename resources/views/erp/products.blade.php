@@ -43,7 +43,7 @@
         <td class="text-end num text-muted">{{ Fmt::num($p->reorder_level) }}</td>
         <td><x-erp.status :value="$p->active ? 'active' : 'inactive'"/></td>
         @if($canEdit)
-        <td class="actions"><button type="button" class="btn btn-sm btn-light" data-open="edit-product-{{ $p->id }}"><x-icon name="edit" size="sm"/>Edit</button></td>
+        <td class="actions"><div class="d-inline-flex gap-1"><button type="button" class="btn btn-sm btn-light" data-open="edit-product-{{ $p->id }}"><x-icon name="edit" size="sm"/>Edit</button><x-erp.delete :action="route('erp.products.delete', $p)" :confirm="'Delete product '.$p->name.'? It disappears from the product list, orders and transfers. Past invoices and the stock ledger keep its name.'" aria-label="Delete {{ $p->name }}"/></div></td>
         @endif
       </tr>
     @endforeach

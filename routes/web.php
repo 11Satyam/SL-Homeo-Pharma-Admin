@@ -19,6 +19,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DistributorFinanceController as F;
 use App\Http\Controllers\DistributorStockController as DS;
 use App\Http\Controllers\DoctorVisitController as DV;
+use App\Http\Controllers\DeleteController as DEL;
 use App\Http\Controllers\ErpController as E;
 
 Route::middleware('guest')->group(function () {
@@ -56,9 +57,17 @@ Route::prefix('erp')->name('erp.')->middleware(['auth', 'role'])->group(function
     });
     // Invoice correction: admin and the distributor (owner) only; staff cannot change an issued bill.
     Route::middleware('role:distributor')->post('/invoices/{invoice}/correct', [E::class, 'correctInvoice'])->whereNumber('invoice')->name('invoices.correct');
+    Route::middleware('role:distributor')->group(function () {
+        Route::post('/invoices/{invoice}/delete', [DEL::class, 'invoice'])->whereNumber('invoice')->name('invoices.delete');
+        Route::post('/payments/{payment}/delete', [DEL::class, 'payment'])->whereNumber('payment')->name('payments.delete');
+        Route::post('/shops/{shop}/delete', [DEL::class, 'shop'])->whereNumber('shop')->name('shops.delete');
+        Route::post('/users/{user}/delete', [DEL::class, 'user'])->whereNumber('user')->name('users.delete');
+        Route::post('/doctor-visits/{visit}/delete', [DEL::class, 'doctorVisit'])->whereNumber('visit')->name('doctor-visits.delete');
+    });
     Route::middleware('role:distributor,accounts_manager')->group(function () {
         Route::post('/payments/{payment}/verify', [E::class, 'verifyPayment'])->name('payments.verify');
         Route::post('/expenses/{expense}/review', [E::class, 'reviewExpense'])->name('expenses.review');
+        Route::post('/expenses/{expense}/delete', [DEL::class, 'expense'])->whereNumber('expense')->name('expenses.delete');
     });
     // Field staff records: managers and auditors, not other staff.
     Route::middleware('role:distributor,accounts_manager,viewer')->group(function () {
@@ -84,6 +93,8 @@ Route::prefix('erp')->name('erp.')->middleware(['auth', 'role'])->group(function
         Route::post('/products/categories/{category}', [E::class, 'saveCategory'])->whereNumber('category')->name('categories.update');
         Route::post('/products/categories/{category}/delete', [E::class, 'deleteCategory'])->whereNumber('category')->name('categories.delete');
         Route::post('/products/{product}', [E::class, 'saveProduct'])->whereNumber('product')->name('products.update');
+        Route::post('/products/{product}/delete', [DEL::class, 'product'])->whereNumber('product')->name('products.delete');
+        Route::post('/transfers/{transfer}/delete', [DEL::class, 'transfer'])->whereNumber('transfer')->name('transfers.delete');
         Route::post('/warehouses', [E::class, 'saveWarehouse'])->name('warehouses.store');
         Route::post('/stock/receive', [E::class, 'receiveStock'])->name('stock.receive');
         Route::post('/stock/adjust', [E::class, 'adjustStock'])->name('stock.adjust');
@@ -121,6 +132,7 @@ Route::prefix('erp')->name('erp.')->middleware(['auth', 'role'])->group(function
         Route::post('/distributors', [E::class, 'saveDistributor'])->name('distributors.store');
         Route::post('/distributors/{distributor}', [E::class, 'updateDistributor'])->name('distributors.update');
         Route::post('/distributors/{distributor}/status', [E::class, 'setDistributorStatus'])->name('distributors.status');
+        Route::post('/distributors/{distributor}/delete', [DEL::class, 'distributor'])->whereNumber('distributor')->name('distributors.delete');
         Route::post('/distributors/{distributor}/geofence', [E::class, 'setGeofence'])->name('distributors.geofence');
         Route::post('/ledger/{movement}/reverse', [E::class, 'reverseMovement'])->name('ledger.reverse');
         Route::post('/warehouses/{location}/delete', [E::class, 'deleteWarehouse'])->name('warehouses.delete');

@@ -38,7 +38,8 @@
         <td><x-erp.status :value="$e->status"/>@if($e->review_note)<span class="cell-sub" title="{{ $e->review_note }}">{{ Str::limit($e->review_note, 36) }}@if($e->reviewer) — {{ $e->reviewer->name }}@endif</span>@endif</td>
         <td class="actions">@if($canReview && $e->status === 'submitted' && $e->user_id !== auth()->id())
           <button type="button" class="btn btn-sm btn-light" data-open="rev-exp-{{ $e->id }}">Review</button>
-        @endif</td>
+        @endif
+        @if($canReview && $e->status !== 'approved')<x-erp.delete :action="route('erp.expenses.delete', $e)" :confirm="'Delete this '.Fmt::money($e->amount).' expense by '.($e->user?->name ?? 'staff').'? Its receipt is deleted too.'" aria-label="Delete expense"/>@endif</td>
       </tr>
     @endforeach
     <tr class="no-results"><td colspan="8"><x-erp.empty icon="search" title="No expenses match"/></td></tr>

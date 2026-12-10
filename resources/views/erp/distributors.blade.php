@@ -19,7 +19,7 @@
     <tbody>
     @foreach($distributors as $d)
       <tr>
-        <td><span class="d-flex align-items-center gap-2"><span class="avatar" style="background: {{ Fmt::avatarColor($d->business_name) }};border-radius:8px">{{ Fmt::initials($d->business_name) }}</span><span><a href="{{ route('erp.distributors.show', $d) }}" class="cell-main">{{ $d->business_name }}</a><span class="cell-sub">Since {{ $d->created_at->format('M Y') }}</span></span></span></td>
+        <td><span class="d-flex align-items-center gap-2"><span class="avatar" style="background: {{ Fmt::avatarColor($d->business_name) }};border-radius:8px">{{ Fmt::initials($d->business_name) }}</span><span><a href="{{ route('erp.distributors.show', $d) }}" class="cell-main">{{ $d->business_name }}</a><span class="cell-sub">Since {{ $d->created_at->format('M Y') }}@if($d->gstin) · GSTIN <span class="mono">{{ $d->gstin }}</span>@else · <span class="text-warning-emphasis">No GSTIN</span>@endif</span></span></span></td>
         <td>{{ $d->contact_person ?: '—' }}<span class="cell-sub">{{ $d->phone }} {{ $d->email }}</span></td>
         <td>{{ $d->area ?: '—' }}</td>
         <td class="text-end num">{{ $d->shops_count }}</td>
@@ -39,6 +39,7 @@
               <form method="post" action="{{ route('erp.distributors.status', $d) }}" data-confirm="{{ $d->status === 'active' ? 'Deactivate '.$d->business_name.'? All of its users are locked out immediately (history is kept).' : 'Re-activate '.$d->business_name.' and its users?' }}" data-confirm-ok="{{ $d->status === 'active' ? 'Deactivate' : 'Activate' }}" @if($d->status === 'active') data-tone="danger" @endif>@csrf
                 <input type="hidden" name="status" value="{{ $d->status === 'active' ? 'inactive' : 'active' }}">
                 <button class="mi {{ $d->status === 'active' ? 'danger' : '' }}"><x-icon :name="$d->status === 'active' ? 'pause' : 'play'" size="sm"/>{{ $d->status === 'active' ? 'Deactivate' : 'Activate' }}</button></form>
+              <x-erp.delete menu :action="route('erp.distributors.delete', $d)" :confirm="'Delete '.$d->business_name.' with its logins and stock location? Only possible for a distributor with no shops, orders, transfers or payments yet; otherwise use Deactivate.'"/>
             </div></details>
         </td>
       </tr>
@@ -75,6 +76,8 @@
     <x-erp.field form="add-dist" class="col-md-5" name="credit_limit" label="Credit limit (₹)" type="number" step="0.01" min="0"/>
     <x-erp.field form="add-dist" class="col-md-8" name="address" label="Address" maxlength="500"/>
     <x-erp.field form="add-dist" class="col-md-4" name="payment_terms_days" label="Payment terms (days)" type="number" min="0" max="365" step="1" :placeholder="config('finance.default_payment_terms_days')" help="Due date = dispatch date + these days."/>
+    <x-erp.field form="add-dist" class="col-md-6" name="gstin" label="GST number (GSTIN)" maxlength="15" placeholder="09ABCDE1234F1Z5" style="text-transform:uppercase" help="15 characters. Printed on invoices. Leave blank if not registered."/>
+    <x-erp.field form="add-dist" class="col-md-6" name="drug_licence_no" label="Drug licence no." maxlength="100" help="Printed on invoices."/>
   </div>
 </x-erp.modal>
 @endsection

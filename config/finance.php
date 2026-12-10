@@ -34,4 +34,10 @@ return [
 
     // HSN code printed against every line on invoices (homoeopathic medicaments).
     'hsn_code' => env('INVOICE_HSN_CODE', '30049014'),
+
+    // Printed at the foot of invoices SL Homoeo Pharma raises (transfer / distributor invoices).
+    'bank_details' => env('INVOICE_BANK_DETAILS', 'A/C- 05690200002639 / IFSC- BARB0SULTAN / Branch- Sultanpur'),
+    'upi_id' => env('INVOICE_UPI_ID', 'aabhiarjun8090@ybl'),
+    'jurisdiction' => env('INVOICE_JURISDICTION', 'SULTANPUR'),
+    'interest_rate' => env('INVOICE_INTEREST_RATE', '18'),
 ];

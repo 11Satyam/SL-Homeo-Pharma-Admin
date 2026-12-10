@@ -98,7 +98,7 @@ class InvoiceCorrectionTest extends TestCase
         $this->assertSame($this->admin->id, $rev->user_id);
 
         $this->get(route('erp.invoice', $inv))->assertOk()->assertSee('Revised invoice · revision 1')->assertSee('Correction history')
-            ->assertSee('Shop asked for a change')->assertSee('originally issued for ₹760.00', false)->assertSee('Calendula Q');
+            ->assertSee('Shop asked for a change')->assertSee('Originally issued for ₹760.00', false)->assertSee('Calendula Q');
     }
 
     public function test_decrease_and_remove_on_fully_paid_invoice_moves_excess_to_advance(): void

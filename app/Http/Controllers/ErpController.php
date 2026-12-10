@@ -198,7 +198,7 @@ class ErpController extends Controller
     public function products(Request $r)
     {
         $f = $r->validate(['q' => 'nullable|string|max:100', 'category' => 'nullable|string|max:100', 'status' => 'nullable|in:active,inactive']);
-        $q = Product::query()
+        $q = Product::whereNull('archived_at')
             ->withSum(['balances as on_hand' => fn ($b) => $b->whereHas('location', fn ($l) => $this->scoped($l->whereIn('type', ['warehouse', 'distributor', 'transit'])))], 'qty')
             ->when($f['q'] ?? null, fn ($q, $s) => $q->where(fn ($q) => $q->where('name', 'like', "%{$s}%")->orWhere('sku', 'like', "%{$s}%")))
             ->when($f['category'] ?? null, fn ($q, $c) => $q->where('category', $c))
@@ -208,7 +208,7 @@ class ErpController extends Controller
         return view('erp.products', ['products' => $q->paginate(25)->withQueryString(),
             'categories' => ProductCategory::orderBy('name')->pluck('name'),
             'categoryList' => ProductCategory::withCount('products')->orderBy('name')->get(),
-            'counts' => ['all' => Product::count(), 'active' => Product::where('active', true)->count(), 'inactive' => Product::where('active', false)->count()]]);
+            'counts' => ['all' => Product::whereNull('archived_at')->count(), 'active' => Product::where('active', true)->count(), 'inactive' => Product::where('active', false)->whereNull('archived_at')->count()]]);
     }
 
     public function saveProduct(Request $r, ?Product $product = null)
@@ -424,20 +424,23 @@ class ErpController extends Controller
     // ---------- Distributors & users ----------
     public function distributors()
     {
-        return view('erp.distributors', ['distributors' => Distributor::withCount('shops')->with('users')->orderBy('business_name')->get()]);
+        return view('erp.distributors', ['distributors' => Distributor::withCount(['shops' => fn ($q) => $q->where('status', '!=', 'deleted')])->with(['users' => fn ($q) => $q->where('status', '!=', 'deleted')])->orderBy('business_name')->get()]);
     }
 
     /** Edit a distributor's business details (admin). The owner's login is managed on Users & Staff. */
     public function updateDistributor(Request $r, Distributor $distributor)
     {
+        self::normaliseGstin($r);
         $d = $r->validate([
             'business_name' => 'required|max:255', 'contact_person' => 'nullable|max:255', 'phone' => 'nullable|max:30',
             'email' => 'nullable|email|max:255', 'area' => 'nullable|max:100', 'address' => 'nullable|max:500',
             'credit_limit' => 'nullable|numeric|min:0', 'payment_terms_days' => 'nullable|integer|min:0|max:365',
-        ]);
+            'gstin' => ['nullable', 'regex:'.\App\Support\TaxInvoice::GSTIN_REGEX], 'drug_licence_no' => 'nullable|max:100',
+        ], self::GSTIN_MSG);
         if (Distributor::whereRaw('LOWER(business_name) = ?', [Str::lower(trim($d['business_name']))])->where('id', '!=', $distributor->id)->exists()) {
             $this->fail('business_name', "Another distributor is already called \"{$d['business_name']}\".");
         }
+        $this->uniqueGstin($d['gstin'] ?? null, $distributor->id);
         // Blank keeps the current terms (applies to invoices raised from now on; existing due dates do not move).
         $d['payment_terms_days'] = (int) ($d['payment_terms_days'] ?? $distributor->payment_terms_days);
         $before = $distributor->only(array_keys($d));
@@ -453,14 +456,17 @@ class ErpController extends Controller
 
     public function saveDistributor(Request $r)
     {
+        self::normaliseGstin($r);
         $d = $r->validate([
             'business_name' => 'required|max:255', 'contact_person' => 'nullable|max:255', 'phone' => 'nullable|max:30',
             'email' => 'required|email|unique:users,email', 'area' => 'nullable|max:100', 'address' => 'nullable|max:500',
             'credit_limit' => 'nullable|numeric|min:0', 'payment_terms_days' => 'nullable|integer|min:0|max:365',
-        ], ['email.unique' => 'Someone already signs in with this email. Use a different email for the distributor owner.']);
+            'gstin' => ['nullable', 'regex:'.\App\Support\TaxInvoice::GSTIN_REGEX], 'drug_licence_no' => 'nullable|max:100',
+        ], ['email.unique' => 'Someone already signs in with this email. Use a different email for the distributor owner.'] + self::GSTIN_MSG);
         if (Distributor::whereRaw('LOWER(business_name) = ?', [Str::lower(trim($d['business_name']))])->exists()) {
             $this->fail('business_name', "A distributor called \"{$d['business_name']}\" is already registered.");
         }
+        $this->uniqueGstin($d['gstin'] ?? null);
         $loc = DB::transaction(function () use ($d) {
             $dist = Distributor::create(array_filter($d, fn ($v) => $v !== null));
             $loc = Location::create(['name' => $dist->business_name, 'type' => 'distributor', 'distributor_id' => $dist->id]);
@@ -474,12 +480,29 @@ class ErpController extends Controller
             [['Send them stock now', route('erp.transfers', ['new' => 1, 'to' => $loc->id])], ['Add a shop for them', route('erp.shops', ['new' => 1])]]);
     }
 
+    private const GSTIN_MSG = ['gstin.regex' => 'Enter a valid 15-character GSTIN, e.g. 09ABCDE1234F1Z5 (2-digit state code, PAN, entity number, Z, check character).'];
+
+    /** GSTIN is stored in capitals without spaces; blank means not registered. */
+    private static function normaliseGstin(Request $r): void
+    {
+        $g = strtoupper(preg_replace('/\s+/', '', (string) $r->input('gstin')));
+        $r->merge(['gstin' => $g !== '' ? $g : null]);
+    }
+
+    private function uniqueGstin(?string $gstin, ?int $exceptId = null): void
+    {
+        $other = $gstin ? Distributor::where('gstin', $gstin)->when($exceptId, fn ($q, $id) => $q->where('id', '!=', $id))->first() : null;
+        if ($other) {
+            $this->fail('gstin', "GSTIN {$gstin} is already saved for {$other->business_name}.");
+        }
+    }
+
     public function setDistributorStatus(Request $r, Distributor $distributor)
     {
         $status = $r->validate(['status' => 'required|in:active,inactive'])['status'];
         $distributor->update(['status' => $status]);
         // Deactivating a distributor locks its users out; history is untouched.
-        $distributor->users()->update(['status' => $status]);
+        $distributor->users()->where('status', '!=', 'deleted')->update(['status' => $status]);
         AuditLog::record('distributor.'.$status, $distributor);
 
         return $this->done($status === 'active'
@@ -489,7 +512,7 @@ class ErpController extends Controller
 
     public function users()
     {
-        return view('erp.users', ['users' => $this->scoped(User::with('distributor'))->orderBy('role')->get(),
+        return view('erp.users', ['users' => $this->scoped(User::with('distributor'))->where('status', '!=', 'deleted')->orderBy('role')->get(),
             'distributors' => Distributor::where('status', 'active')->get()]);
     }
 
@@ -724,7 +747,7 @@ class ErpController extends Controller
     // ---------- Shops ----------
     public function shops()
     {
-        return view('erp.shops', ['shops' => $this->scoped(Shop::with('distributor'))->withCount('invoices')
+        return view('erp.shops', ['shops' => $this->scoped(Shop::with('distributor'))->where('status', '!=', 'deleted')->withCount('invoices')
             ->select('shops.*')->selectRaw('(SELECT COALESCE(SUM('.Invoice::OUTSTANDING_SQL.'), 0) FROM invoices WHERE invoices.shop_id = shops.id) as outstanding')
             ->selectRaw('(SELECT MAX(created_at) FROM orders WHERE orders.shop_id = shops.id) as last_order_at')
             ->orderBy('name')->get(),

@@ -12,6 +12,7 @@
 @section('actions')
   @if(auth()->user()->hasRole('admin', 'distributor', 'staff'))<a href="{{ route('erp.orders', ['shop' => $shop->id, 'new' => 1]) }}" class="btn btn-light"><x-icon name="cart" size="sm"/>New order</a>@endif
   @if($canCollect && $open->count())<a href="#collect" class="btn btn-primary" data-no-load><x-icon name="wallet" size="sm"/>Record collection</a>@endif
+  @if(auth()->user()->hasRole('admin', 'distributor') && $shop->status !== 'deleted')<x-erp.delete :action="route('erp.shops.delete', $shop)" :confirm="'Delete shop '.$shop->name.'? Only possible when nothing is due and there are no open orders. Past orders and invoices are kept.'" class="btn btn-outline-danger"/>@endif
 @endsection
 @section('content')
 <div class="row g-3 mb-3">

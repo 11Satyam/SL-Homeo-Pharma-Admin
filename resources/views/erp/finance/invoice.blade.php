@@ -20,46 +20,7 @@
 @endif
 <div class="row g-3">
   <div class="col-xl-8">
-    <article class="panel doc" id="print" style="max-width:none">
-      <header class="doc-head">
-        <div>
-          @include('erp.partials.letterhead')
-          <div class="text-muted small text-uppercase fw-semibold mb-1" style="letter-spacing:.06em">Billed to</div>
-          <div class="fw-semibold">{{ $dist->business_name }} <span class="mono small text-muted">{{ $dist->code }}</span></div>
-          <div class="text-muted small">{{ collect([$dist->contact_person, $dist->phone])->filter()->implode(' · ') }}@if($dist->address)<br>{{ $dist->address }}@endif</div>
-        </div>
-        <div class="text-md-end">
-          <div class="text-muted small text-uppercase fw-semibold" style="letter-spacing:.08em">Stock transfer invoice</div>
-          <div class="fs-4 fw-bold mono">{{ $invoice->number }}</div>
-          <dl class="kv mt-2" style="grid-template-columns:auto auto;justify-content:end">
-            <dt>Invoice date</dt><dd>{{ $invoice->invoice_date->format('d M Y') }}</dd>
-            <dt>Due date</dt><dd @class(['text-danger' => $invoice->isOverdue()])>{{ $invoice->due_date->format('d M Y') }}@if($invoice->isOverdue()) · {{ $invoice->daysOverdue() }} days overdue @endif</dd>
-            <dt>Transfer</dt><dd class="mono">{{ $invoice->transfer?->number ?? '—' }}</dd>
-          </dl>
-        </div>
-      </header>
-      <div class="doc-body">
-        <div class="table-wrap"><table class="table">
-          <thead><tr><th>#</th><th>Product</th><th>HSN</th><th class="text-end">Qty</th><th class="text-end">Rate</th><th class="text-end">Gross</th><th class="text-end">Disc.</th><th class="text-end">Taxable</th><th class="text-end">GST</th><th class="text-end">Amount</th></tr></thead>
-          <tbody>@foreach($invoice->items as $n => $l)
-            <tr><td class="text-muted">{{ $n + 1 }}</td><td>{{ $l->product_name }}<span class="cell-sub mono">{{ $l->sku }}</span></td><td class="mono">{{ config('finance.hsn_code') }}</td>
-              <td class="text-end num">{{ Fmt::num($l->qty) }} {{ $l->unit }}</td><td class="text-end num">{{ Fmt::inr($l->unit_price, 2) }}</td><td class="text-end num">{{ Fmt::inr($l->gross, 2) }}</td>
-              <td class="text-end num">@if((float) $l->discount > 0){{ (float) $l->discount_pct }}%<span class="cell-sub">− {{ Fmt::inr($l->discount, 2) }}</span>@else—@endif</td>
-              <td class="text-end num">{{ Fmt::inr($l->taxable, 2) }}</td><td class="text-end num">{{ (float) $l->tax_rate }}%<span class="cell-sub">{{ Fmt::inr($l->tax, 2) }}</span></td>
-              <td class="text-end num fw-semibold">{{ Fmt::inr($l->total, 2) }}</td></tr>
-          @endforeach</tbody>
-        </table></div>
-        <div class="totals mt-3 num">
-          <div><span class="text-muted">Subtotal ({{ Fmt::num($invoice->items->sum('qty')) }} units, {{ $invoice->items->count() }} products)</span><span>{{ Fmt::inr($invoice->gross, 2) }}</span></div>
-          <div><span class="text-muted">Discount</span><span>− {{ Fmt::inr($invoice->discount, 2) }}</span></div>
-          <div><span class="text-muted">Taxable value</span><span>{{ Fmt::inr($invoice->taxable, 2) }}</span></div>
-          <div><span class="text-muted">GST</span><span>{{ Fmt::inr($invoice->tax, 2) }}</span></div>
-          <div class="grand"><span>Invoice total</span><span>{{ Fmt::inr($invoice->total, 2) }}</span></div>
-          <div><span class="text-muted">Amount received</span><span class="amt-paid">− {{ Fmt::inr($invoice->paidAmount(), 2) }}</span></div>
-          <div class="grand"><span>Pending</span><span class="{{ bccomp($pending, '0', 2) > 0 ? 'amt-pending' : '' }}">{{ Fmt::inr($pending, 2) }}</span></div>
-        </div>
-      </div>
-    </article>
+    <div class="ti-wrap">@include('erp.partials.tax-invoice', ['doc' => \App\Support\TaxInvoice::forDistributorInvoice($invoice)])</div>
   </div>
 
   <div class="col-xl-4 no-print">

@@ -35,6 +35,7 @@
           <form method="post" action="{{ route('erp.users.status', $x) }}" data-confirm="{{ $x->status === 'active' ? 'Suspend '.$x->name.'? They are signed out everywhere, including the mobile app.' : 'Re-activate '.$x->name.'?' }}" data-confirm-ok="{{ $x->status === 'active' ? 'Suspend' : 'Activate' }}" @if($x->status === 'active') data-tone="danger" @endif>@csrf
             <input type="hidden" name="status" value="{{ $x->status === 'active' ? 'suspended' : 'active' }}">
             <button class="btn btn-sm {{ $x->status === 'active' ? 'btn-outline-danger' : 'btn-outline-success' }}"><x-icon :name="$x->status === 'active' ? 'pause' : 'play'" size="sm"/>{{ $x->status === 'active' ? 'Suspend' : 'Activate' }}</button></form>
+          @if($admin || $x->hasRole('staff'))<x-erp.delete :action="route('erp.users.delete', $x)" :confirm="'Delete '.$x->name.'? They are signed out everywhere, including the mobile app, and can no longer sign in. Their past orders, payments and visits keep their name.'" aria-label="Delete {{ $x->name }}"/>@endif
         @endif</div></td>
       </tr>
     @endforeach
