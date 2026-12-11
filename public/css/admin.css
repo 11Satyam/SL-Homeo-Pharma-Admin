@@ -798,8 +798,47 @@ a.stat.stat-hero, .stat.stat-hero { border: 2px solid var(--bad-dot); background
 .tax-inv .ti-auth { padding: .6rem .75rem; text-align: right; font-size: 13px; display: flex; flex-direction: column; min-height: 90px; }
 .ti-side { max-width: 900px; margin: 0 auto; }
 @media print {
-  @page { size: A4; margin: 10mm; }
+  @page { size: A4; margin: 8mm; }
+  /* On an invoice page print only the invoice: no page title, notices or side panels, and the invoice at full width. */
+  .page:has(.tax-inv) > :not(:has(.tax-inv)):not(.page-head) { display: none !important; }
+  /* Keep the page heading (invoice no., status, order, shop, revision) as a compact line above the invoice. */
+  .page:has(.tax-inv) > .page-head { display: block; margin: 0 0 4px; padding: 0; border: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .page:has(.tax-inv) > .page-head .ph-icon { display: none; }
+  .page:has(.tax-inv) > .page-head h1 { font-size: 13px; margin: 0; display: inline; }
+  .page:has(.tax-inv) > .page-head .sub { font-size: 10.5px; margin: 0 0 0 .5rem; display: inline; color: #333; }
+  .page:has(.tax-inv) > .page-head .d-flex { display: block !important; }
+  .row:has(.tax-inv) { display: block; margin: 0; }
+  .row:has(.tax-inv) > :has(.tax-inv) { width: 100%; max-width: 100%; padding: 0; }
   .ti-wrap { overflow: visible; }
-  .tax-inv { min-width: 0; max-width: none; font-size: 11px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  /* Compact sizes so a normal invoice fits on one A4 page; a long one continues with the column headings repeated. */
+  html, body.erp { background: #fff !important; }
+  .tax-inv .mono { font-size: inherit; }
+  .tax-inv { min-width: 0; max-width: none; font-size: 10px; line-height: 1.3; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .tax-inv .ti-head { padding: .3rem .6rem .4rem; }
+  .tax-inv .ti-title { font-size: 11px; }
+  .tax-inv .ti-seller { min-height: 46px; }
+  .tax-inv .ti-logo { width: 44px; height: 44px; }
+  .tax-inv .ti-name { font-size: 19px; }
+  .tax-inv .ti-small { font-size: 9px; }
+  .tax-inv .ti-grid > div { padding: .3rem .6rem; }
+  .tax-inv .ti-parties > div { min-height: 0; }
+  .tax-inv .ti-cap { font-size: 11px; }
+  .tax-inv .ti-kv { grid-template-columns: 95px 1fr; }
+  .tax-inv .ti-items thead { display: table-header-group; }
+  .tax-inv .ti-items th { font-size: 9.5px; padding: .2rem .3rem; }
+  .tax-inv .ti-items td { padding: .05rem .3rem; }
+  .tax-inv .ti-items tbody tr:first-child td { padding-top: .3rem; }
+  .tax-inv .ti-items .ti-fill td { height: 12px; }
+  .tax-inv .ti-items .ti-fill-more { display: none; }
+  .tax-inv .ti-items .ti-gap td { padding-top: .25rem; }
+  .tax-inv .ti-items tfoot td { padding: .25rem .3rem; }
   .tax-inv .ti-items tr { break-inside: avoid; }
+  .tax-inv .ti-block { padding: .3rem .6rem; }
+  .tax-inv .ti-taxes { font-size: 9.5px; }
+  .tax-inv .ti-words { font-size: 11.5px; }
+  .tax-inv .ti-bank { font-size: 11px; }
+  .tax-inv .ti-foot { font-size: 9.5px; break-inside: avoid; }
+  .tax-inv .ti-terms { padding: .3rem .6rem; }
+  .tax-inv .ti-recv { padding: .3rem .6rem; min-height: 30px; }
+  .tax-inv .ti-auth { padding: .4rem .6rem; font-size: 11px; min-height: 58px; }
 }

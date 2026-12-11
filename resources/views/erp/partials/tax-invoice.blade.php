@@ -88,7 +88,7 @@
       @if($doc['round_off'] != 0)
         <tr class="ti-add"><td></td><td class="text-end"><i>{{ $doc['round_off'] > 0 ? 'Add' : 'Less' }} : Rounded Off</i></td><td></td><td></td><td></td><td></td><td></td><td></td><td class="text-end">{{ $n2(abs($doc['round_off'])) }}</td></tr>
       @endif
-      @for($k = 0; $k < $fill; $k++)<tr class="ti-fill"><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>@endfor
+      @for($k = 0; $k < $fill; $k++)<tr class="ti-fill{{ $k >= 5 ? ' ti-fill-more' : '' }}"><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>@endfor
     </tbody>
     <tfoot><tr>
       <td></td><td class="text-end">Grand Total</td><td></td><td class="text-end ti-qty">{{ $n2($doc['qty']) }}</td><td colspan="4">Units</td>

@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\App\CollectionController;
 use App\Http\Controllers\Api\App\DashboardController;
 use App\Http\Controllers\Api\App\DoctorVisitController;
 use App\Http\Controllers\Api\App\ExpenseController;
+use App\Http\Controllers\Api\App\StaffVisitController;
 use App\Http\Controllers\Api\App\OrderController;
 use Illuminate\Support\Facades\Route;
 
@@ -64,6 +65,7 @@ Route::prefix('app')->group(function () {
             Route::post('/expenses', [ExpenseController::class, 'store']);
             Route::post('/doctors', [DoctorVisitController::class, 'storeDoctor']);
             Route::post('/doctor-visits', [DoctorVisitController::class, 'store']);
+            Route::post('/staff-visits', [StaffVisitController::class, 'store']);
         });
     });
 });

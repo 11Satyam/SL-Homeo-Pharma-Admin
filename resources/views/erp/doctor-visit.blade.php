@@ -18,7 +18,9 @@
         <dt>Doctor</dt><dd>Dr. {{ $v->doctor_name }}</dd>
         <dt>Doctor ID</dt><dd class="mono">{{ $v->doctor_id }}</dd>
         <dt>Mobile</dt><dd>{{ $v->doctor_phone ?: '—' }}</dd>
+        @if($v->doctor?->qualification)<dt>Qualification</dt><dd>{{ $v->doctor->qualification }}</dd>@endif
         @if($v->doctor?->specialization)<dt>Specialization</dt><dd>{{ $v->doctor->specialization }}</dd>@endif
+        @if($v->doctor?->email)<dt>Email</dt><dd>{{ $v->doctor->email }}</dd>@endif
         @if($v->doctor?->clinic || $v->doctor?->area)<dt>Clinic / area</dt><dd>{{ collect([$v->doctor->clinic, $v->doctor->area])->filter()->implode(' · ') }}</dd>@endif
         <dt>Representative</dt><dd>{{ $v->user->name }} <span class="text-muted small">(staff ID {{ $v->user_id }})</span></dd>
         <dt>Distributor</dt><dd>{{ $v->distributor->business_name }}</dd>
